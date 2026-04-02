@@ -1,0 +1,2338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raceup Performance Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Roboto',sans-serif;background:#F5F3EE;color:#2D2D2D;min-height:100vh}
+
+/* ── TOP BAR ── */
+.topbar{background:#1C3557;color:#fff;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:200;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.topbar-left{display:flex;align-items:center;gap:14px}
+.logo{font-size:17px;font-weight:700;letter-spacing:.4px}
+.logo span{color:#7EB8F7}
+.data-badge{font-size:11px;background:rgba(255,255,255,.12);padding:3px 10px;border-radius:20px;color:#C7D8F0}
+.refresh-btn{display:flex;align-items:center;gap:6px;background:#2563EB;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:'Roboto',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:background .2s}
+.refresh-btn:hover{background:#1D4ED8}
+.refresh-btn:disabled{opacity:.6;cursor:not-allowed}
+.spin{animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TAB NAV ── */
+.tabnav{background:#fff;border-bottom:1px solid #E5E7EB;padding:0 20px;display:flex;overflow-x:auto;position:sticky;top:56px;z-index:199;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.tabnav::-webkit-scrollbar{height:3px}
+.tabnav::-webkit-scrollbar-thumb{background:#C0C8D8;border-radius:2px}
+.tabbtn{padding:13px 18px;border:none;background:none;font-family:'Roboto',sans-serif;font-size:12.5px;font-weight:500;color:#6B7280;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;transition:all .2s}
+.tabbtn:hover{color:#1C3557}
+.tabbtn.active{color:#1C3557;border-bottom-color:#2563EB}
+
+/* ── MAIN ── */
+.main{padding:22px 24px}
+.tab-section{display:none}
+.tab-section.active{display:block}
+
+/* ── STATUS BAR ── */
+.status-bar{background:#EEF2FF;border-radius:7px;padding:9px 16px;font-size:12px;color:#4B5563;margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.sdot{width:8px;height:8px;border-radius:50%;background:#16A34A;flex-shrink:0}
+.sdot.loading{background:#F59E0B;animation:pulse 1s infinite}
+.sdot.error{background:#DC2626}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── FILTER BAR ── */
+.filterbar{background:#fff;border-radius:10px;padding:14px 20px;margin-bottom:18px;display:flex;align-items:center;gap:20px;box-shadow:0 1px 3px rgba(0,0,0,.05);flex-wrap:wrap}
+.fg{display:flex;align-items:center;gap:8px}
+.fg label{font-size:12.5px;font-weight:500;color:#6B7280;white-space:nowrap}
+.fg select{padding:7px 12px;border:1px solid #E5E7EB;border-radius:6px;font-family:'Roboto',sans-serif;font-size:13px;color:#2D2D2D;background:#fff;cursor:pointer;min-width:150px}
+.fg select:focus{outline:none;border-color:#2563EB}
+
+/* ── KPI CARDS ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.kpi{background:#fff;border-radius:10px;padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:4px solid #E5E7EB;position:relative;overflow:hidden}
+.kpi.blue{border-left-color:#2563EB}
+.kpi.green{border-left-color:#16A34A}
+.kpi.red{border-left-color:#DC2626}
+.kpi.amber{border-left-color:#F59E0B}
+.kpi.beige{border-left-color:#B45309}
+.kpi-label{font-size:11px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:.6px;margin-bottom:7px}
+.kpi-val{font-size:21px;font-weight:700;color:#1C3557;line-height:1.1}
+.kpi-val.pos{color:#16A34A}
+.kpi-val.neg{color:#DC2626}
+.kpi-sub{font-size:11.5px;color:#9CA3AF;margin-top:5px}
+.kpi-bar{height:3px;background:#F3F4F6;border-radius:2px;margin-top:10px}
+.kpi-bar-fill{height:100%;border-radius:2px;background:#2563EB;transition:width .4s ease}
+
+/* ── TABLE CONTAINER ── */
+.tbl-wrap{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:auto;margin-bottom:22px;max-height:72vh}
+.tbl-title{font-size:13.5px;font-weight:600;color:#1C3557;padding:16px 20px 0}
+
+/* ── P&L TABLE ── */
+.pl{width:100%;border-collapse:collapse;font-size:12.5px}
+.pl th{background:#1C3557;color:#fff;padding:10px 14px;text-align:right;font-weight:500;white-space:nowrap;position:sticky;top:0;z-index:10}
+.pl th.left{text-align:left}
+.pl th.sticky1{left:0;min-width:80px}
+.pl th.sticky2{left:80px;min-width:220px}
+.pl td{padding:8px 14px;text-align:right;border-bottom:1px solid #F3F4F6;white-space:nowrap}
+.pl td.left{text-align:left}
+.pl td.sticky1{position:sticky;left:0;background:inherit;font-size:11px;color:#9CA3AF;min-width:80px}
+.pl td.sticky2{position:sticky;left:80px;background:inherit;min-width:220px}
+
+/* Row style classes */
+.rSection td{background:#334E6F!important;font-weight:700;color:#fff;font-size:13px}
+.rSection td.sticky1{color:#93C5FD;font-size:11px}
+.rSection td.sticky2{color:#fff}
+.rItem td{background:#fff}
+.rItem:nth-child(even) td{background:#FAFAFA}
+.rItem td.sticky2{padding-left:28px;color:#4B5563}
+.rSubtotal td{background:#F0F4FF!important;font-weight:600;color:#1C3557}
+.rCost td{background:#FFF7ED!important;font-weight:600;color:#92400E}
+.rGP td{background:#DBEAFE!important;font-weight:700;color:#1C3557;font-size:13px}
+.rPct td{background:#EFF6FF!important;font-style:italic;color:#1D4ED8}
+.rEbitda td{background:#D1FAE5!important;font-weight:700;color:#065F46;font-size:13px}
+.rEbit td{background:#F0FDF4!important;font-weight:600;color:#15803D}
+.rNet td{background:#1C3557!important;color:#fff!important;font-weight:700;font-size:13.5px}
+.rNetPct td{background:#163049!important;color:#93C5FD!important;font-style:italic}
+.rDivider td{background:#F9FAFB!important;height:6px;padding:0;border:none}
+.rCalc td{background:#F5F0E8!important;font-weight:600;color:#78350F}
+.rDepTax td{background:#FEFCE8!important;color:#713F12}
+
+/* Number styles */
+.nPos{color:#16A34A}
+.nNeg{color:#DC2626}
+.nGrey{color:#9CA3AF}
+.pct-cell{font-style:italic;color:#1D4ED8}
+
+/* Data type badges in header */
+.bActual{display:inline-block;padding:1px 6px;border-radius:3px;background:#DCFCE7;color:#15803D;font-size:9px;font-weight:700;margin-left:3px;vertical-align:middle}
+.bForecast{display:inline-block;padding:1px 6px;border-radius:3px;background:#E0F2FE;color:#0369A1;font-size:9px;font-weight:700;margin-left:3px;vertical-align:middle}
+
+/* ── CHART ── */
+.chart-wrap{background:#fff;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:20px}
+.chart-title{font-size:13.5px;font-weight:600;color:#1C3557;margin-bottom:16px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+@media(max-width:900px){.two-col{grid-template-columns:1fr}}
+
+/* ── LOADING OVERLAY ── */
+.loading-box{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px;gap:14px;color:#9CA3AF;font-size:14px}
+.spinner{width:38px;height:38px;border:3px solid #E5E7EB;border-top-color:#2563EB;border-radius:50%;animation:spin .8s linear infinite}
+
+/* ── INSIGHT TABS (6,7,8) ── */
+.insight-page{max-width:1100px}
+.page-hdr{margin-bottom:22px}
+.page-hdr h1{font-size:22px;font-weight:700;color:#1C3557}
+.page-hdr p{font-size:13.5px;color:#6B7280;margin-top:5px}
+.section-card{background:#fff;border-radius:10px;padding:26px 28px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:18px}
+.section-card h2{font-size:17px;font-weight:700;color:#1C3557;margin-bottom:4px}
+.section-card .sc-sub{font-size:13px;color:#6B7280;margin-bottom:18px}
+.section-card h3{font-size:14.5px;font-weight:600;color:#2D2D2D;margin:16px 0 8px}
+.section-card p{font-size:13.5px;color:#4B5563;line-height:1.75;margin-bottom:10px}
+.section-card ul{padding-left:18px}
+.section-card li{font-size:13.5px;color:#4B5563;line-height:1.75;margin-bottom:5px}
+
+.tag{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;margin:2px}
+.tBlue{background:#EEF2FF;color:#3730A3}
+.tGreen{background:#D1FAE5;color:#065F46}
+.tOrange{background:#FEF3C7;color:#92400E}
+.tGrey{background:#F3F4F6;color:#374151}
+.tPurple{background:#F3E8FF;color:#6B21A8}
+.tRed{background:#FEE2E2;color:#991B1B}
+
+.stat-band{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.stat-box{background:#F8FAFF;border-radius:8px;padding:14px;border:1px solid #E0E8FF;text-align:center}
+.stat-box .sv{font-size:22px;font-weight:700;color:#1C3557}
+.stat-box .sl{font-size:11.5px;color:#6B7280;margin-top:4px}
+
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin:14px 0}
+.info-card{background:#F8FAFF;border-radius:9px;padding:18px;border:1px solid #E0E8FF}
+.info-card h4{font-size:14px;font-weight:700;color:#1C3557;margin-bottom:7px}
+.info-card p{font-size:13px;color:#4B5563;line-height:1.65}
+.info-card.green{background:#F0FDF4;border-color:#BBF7D0}
+.info-card.amber{background:#FFFBEB;border-color:#FDE68A}
+.info-card.purple{background:#FAF5FF;border-color:#E9D5FF}
+
+.opp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:14px 0}
+.opp-card{background:#EFF6FF;border-radius:8px;padding:15px;border-left:3px solid #2563EB}
+.opp-card h5{font-size:13px;font-weight:700;color:#1C3557;margin-bottom:6px}
+.opp-card p{font-size:12.5px;color:#4B5563;line-height:1.5}
+
+.kol-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.kol-card{background:#fff;border-radius:10px;padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-top:3px solid #2563EB}
+.kol-card h4{font-size:15px;font-weight:700;color:#1C3557;margin-bottom:3px}
+.kol-card .kh{font-size:12px;color:#6B7280;margin-bottom:10px}
+.kol-card .kstats{display:flex;gap:16px;margin-bottom:10px}
+.kol-card .ks strong{display:block;font-size:14px;font-weight:700;color:#2D2D2D}
+.kol-card .ks span{font-size:11px;color:#9CA3AF}
+.kol-card .ktags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.kol-card .knote{font-size:12px;color:#6B7280;line-height:1.55;border-top:1px solid #F3F4F6;padding-top:10px;margin-top:8px}
+
+.club-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.club-card{background:#fff;border-radius:10px;padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.club-card.offline{border-top:3px solid #2563EB}
+.club-card.online{border-top:3px solid #7C3AED}
+.club-card h4{font-size:14.5px;font-weight:700;color:#1C3557;margin-bottom:4px}
+.club-type-badge{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:3px;display:inline-block;margin-bottom:10px}
+.club-type-badge.offline{background:#EEF2FF;color:#2563EB}
+.club-type-badge.online{background:#F3E8FF;color:#7C3AED}
+.club-card p{font-size:13px;color:#6B7280;line-height:1.6}
+.club-stats{margin-top:10px;display:flex;gap:14px;flex-wrap:wrap}
+.cstat{font-size:12px;color:#9CA3AF}
+.cstat strong{color:#2D2D2D;display:block}
+
+.highlight-box{background:#FFF7ED;border-radius:8px;padding:16px 18px;border-left:4px solid #F59E0B;margin:16px 0}
+.highlight-box h4{font-size:13.5px;font-weight:700;color:#92400E;margin-bottom:6px}
+.highlight-box p{font-size:13px;color:#78350F;line-height:1.65}
+.highlight-box ul{padding-left:16px}
+.highlight-box li{font-size:13px;color:#78350F;line-height:1.65;margin-bottom:4px}
+
+.two-col-insight{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}
+@media(max-width:800px){.two-col-insight{grid-template-columns:1fr}}
+
+/* ── KEY SUMMARY BOX ── */
+.summary-box{background:#fff;border-radius:10px;padding:20px 24px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:20px;border-left:4px solid #2563EB}
+.sb-title{font-size:12px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.6px;margin-bottom:14px;display:flex;align-items:center;gap:6px}
+.sb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:14px}
+.sb-item{padding:10px 14px;background:#F8FAFF;border-radius:8px;border:1px solid #E0E8FF}
+.sb-label{font-size:10.5px;font-weight:600;color:#9CA3AF;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.sb-val{font-size:16px;font-weight:700;color:#1C3557;line-height:1.2}
+.sb-val.pos{color:#16A34A}.sb-val.neg{color:#DC2626}.sb-val.blue{color:#2563EB}
+.sb-sub{font-size:11px;color:#9CA3AF;margin-top:3px}
+.sb-sep{border:none;border-top:1px solid #F3F4F6;margin:12px 0}
+.sb-insights{display:flex;flex-wrap:wrap;gap:8px}
+.sb-pill{font-size:12px;padding:4px 12px;border-radius:20px;font-weight:500}
+.sb-pill.pos{background:#D1FAE5;color:#065F46}.sb-pill.neg{background:#FEE2E2;color:#991B1B}
+.sb-pill.neutral{background:#EEF2FF;color:#3730A3}.sb-pill.warn{background:#FEF3C7;color:#92400E}
+
+/* Flag badges in event table */
+.flag-better{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#D1FAE5;color:#065F46}
+.flag-worse{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#FEE2E2;color:#991B1B}
+.flag-track{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#F3F4F6;color:#374151}
+.flag-pending{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#EEF2FF;color:#3730A3}
+.flag-spike{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#FEE2E2;color:#991B1B}
+.flag-volatile{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#FEF3C7;color:#92400E}
+.flag-irregular{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#F3E8FF;color:#6B21A8}
+.flag-stable{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#D1FAE5;color:#065F46}
+.flag-single{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;background:#F0F4FF;color:#1D4ED8}
+/* Event table column group headers */
+.pl th.hFcst{background:#1E3A8A;color:#BFDBFE}
+.pl th.hAct{background:#14532D;color:#BBF7D0}
+.pl th.hVar{background:#374151;color:#E5E7EB}
+.pl td.cFcst{background:#EFF6FF}
+.pl td.cAct{background:#F0FDF4}
+.rItem td.cFcst{background:#EFF6FF!important}
+.rItem:nth-child(even) td.cFcst{background:#E8F0FD!important}
+.rItem td.cAct{background:#F0FDF4!important}
+.rItem:nth-child(even) td.cAct{background:#E6FAF0!important}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">Raceup <span>Performance Dashboard</span></div>
+    <div class="data-badge" id="lastUpdated">Loading…</div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <button class="refresh-btn" id="refreshBtn" onclick="loadData()">
+      <span id="refreshIcon">↻</span> Refresh Data
+    </button>
+    <button class="refresh-btn" onclick="document.getElementById('setupModal').style.display='flex'" style="background:#334E6F">
+      ⚙ Setup
+    </button>
+    <button class="refresh-btn" onclick="document.getElementById('debugModal').style.display='flex'" style="background:#4B5563">
+      🔍 Debug
+    </button>
+  </div>
+</div>
+
+<!-- DEBUG MODAL -->
+<div id="debugModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:28px;max-width:900px;width:97%;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+      <h2 style="font-size:17px;font-weight:700;color:#1C3557">🔍 Data Inspector</h2>
+      <button onclick="document.getElementById('debugModal').style.display='none'" style="border:none;background:none;font-size:22px;cursor:pointer;color:#6B7280">✕</button>
+    </div>
+    <div id="debugContent" style="font-size:12.5px;color:#374151">
+      <p style="color:#9CA3AF">Load data first, then open this panel.</p>
+    </div>
+  </div>
+</div>
+
+<!-- SETUP MODAL -->
+<div id="setupModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:32px;max-width:660px;width:95%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h2 style="font-size:18px;font-weight:700;color:#1C3557">⚙ Data Connection Setup</h2>
+      <button onclick="document.getElementById('setupModal').style.display='none'" style="border:none;background:none;font-size:22px;cursor:pointer;color:#6B7280">✕</button>
+    </div>
+
+    <div style="background:#FEF3C7;border-radius:8px;padding:14px 16px;margin-bottom:20px;border-left:4px solid #F59E0B">
+      <strong style="color:#92400E;font-size:13px">⚠ Why "Failed to fetch"?</strong>
+      <p style="font-size:13px;color:#78350F;margin-top:6px;line-height:1.6">The Google Sheets API key requires the sheet to be <strong>publicly shared</strong> AND the <strong>Sheets API must be enabled</strong> in Google Cloud Console. The easiest fix is to use the Apps Script method below — no API key needed.</p>
+    </div>
+
+    <div style="margin-bottom:24px">
+      <h3 style="font-size:14px;font-weight:700;color:#1C3557;margin-bottom:10px">✅ Option 1: Apps Script Web App (Recommended)</h3>
+      <ol style="font-size:13px;color:#4B5563;line-height:1.9;padding-left:18px">
+        <li>Open your Google Sheet → click <strong>Extensions → Apps Script</strong></li>
+        <li>Delete any existing code and paste the code below</li>
+        <li>Click <strong>Deploy → New deployment</strong></li>
+        <li>Select type: <strong>Web app</strong></li>
+        <li>Execute as: <strong>Me</strong> · Who has access: <strong>Anyone</strong></li>
+        <li>Click <strong>Deploy</strong> and copy the Web App URL</li>
+        <li>Paste the URL into the field below and click Save</li>
+      </ol>
+      <div style="background:#1E293B;border-radius:8px;padding:16px;margin:12px 0;font-family:monospace;font-size:12px;color:#E2E8F0;white-space:pre-wrap;line-height:1.6">function doGet(e) {
+  const ss = SpreadsheetApp.openById('1NDuzD_gMHoFAUrYlCJ_yGeJmEMWh_YB3z4oroyuRCEY');
+  const sheet = ss.getSheetByName('rawdata');
+  const data = sheet.getDataRange().getValues();
+  const output = ContentService.createTextOutput(JSON.stringify(data));
+  output.setMimeType(ContentService.MimeType.JSON);
+  return output;
+}</div>
+      <label style="font-size:13px;font-weight:600;color:#374151;display:block;margin-bottom:6px">Apps Script Web App URL:</label>
+      <div style="display:flex;gap:8px">
+        <input id="appsScriptUrl" type="text" placeholder="https://script.google.com/macros/s/…/exec"
+          style="flex:1;padding:9px 12px;border:1px solid #D1D5DB;border-radius:6px;font-family:'Roboto',sans-serif;font-size:13px"
+          value="">
+        <button onclick="saveAppsScriptUrl()" style="padding:9px 18px;background:#2563EB;color:#fff;border:none;border-radius:6px;font-family:'Roboto',sans-serif;font-size:13px;cursor:pointer;font-weight:500">Save &amp; Load</button>
+      </div>
+    </div>
+
+    <div style="border-top:1px solid #F3F4F6;padding-top:18px">
+      <h3 style="font-size:14px;font-weight:700;color:#1C3557;margin-bottom:10px">🔑 Option 2: Fix the API Key Method</h3>
+      <ol style="font-size:13px;color:#4B5563;line-height:1.9;padding-left:18px">
+        <li>Go to <a href="https://console.cloud.google.com" target="_blank" style="color:#2563EB">console.cloud.google.com</a></li>
+        <li>Select your project → <strong>APIs &amp; Services → Library</strong></li>
+        <li>Search for "Google Sheets API" and <strong>Enable</strong> it</li>
+        <li>In your Google Sheet, click <strong>Share</strong> → set to <strong>"Anyone with the link"</strong> (Viewer)</li>
+        <li>Close this modal and click <strong>Refresh Data</strong></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<!-- TAB NAV -->
+<div class="tabnav">
+  <button class="tabbtn active" onclick="switchTab(0,this)">📊 Year End</button>
+  <button class="tabbtn" onclick="switchTab(1,this)">📈 YTD</button>
+  <button class="tabbtn" onclick="switchTab(2,this)">📅 Monthly</button>
+  <button class="tabbtn" onclick="switchTab(3,this)">🏁 Event View</button>
+  <button class="tabbtn" onclick="switchTab(4,this)">📉 GL Trend</button>
+  <button class="tabbtn" onclick="switchTab(5,this)">🌏 Market Landscape</button>
+  <button class="tabbtn" onclick="switchTab(6,this)">🏃 Running Clubs</button>
+  <button class="tabbtn" onclick="switchTab(7,this)">⭐ Top KOLs</button>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+
+<!-- ══════════════════════════════════════════════
+     TAB 1 – YEAR END VIEW
+══════════════════════════════════════════════ -->
+<div class="tab-section active" id="tab0">
+  <div class="status-bar"><div class="sdot loading" id="st0"></div><span id="stMsg0">Fetching data from Google Sheets…</span></div>
+  <div class="filterbar">
+    <div class="fg"><label>📆 Select Month (Actual Up To):</label>
+      <select id="ye_month" onchange="renderYearEnd()"><option value="">– Select –</option></select>
+    </div>
+    <div class="fg"><label>📅 Year:</label>
+      <select id="ye_year" onchange="populateYEMonths(); renderYearEnd()"><option value="">All</option></select>
+    </div>
+  </div>
+  <div class="kpi-grid" id="ye_kpi"></div>
+  <div id="ye_summary"></div>
+  <div class="tbl-wrap">
+    <div class="tbl-title">Year End P&amp;L Statement</div>
+    <div id="ye_table"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 2 – YTD VIEW
+══════════════════════════════════════════════ -->
+<div class="tab-section" id="tab1">
+  <div class="status-bar"><div class="sdot" id="st1"></div><span id="stMsg1">Ready</span></div>
+  <div class="filterbar">
+    <div class="fg"><label>📆 Select Month (YTD To):</label>
+      <select id="ytd_month" onchange="renderYTD()"><option value="">– Select –</option></select>
+    </div>
+    <div class="fg"><label>📅 Year:</label>
+      <select id="ytd_year" onchange="populateYTDMonths(); renderYTD()"><option value="">All</option></select>
+    </div>
+  </div>
+  <div class="kpi-grid" id="ytd_kpi"></div>
+  <div id="ytd_summary"></div>
+  <div class="tbl-wrap">
+    <div class="tbl-title">YTD P&amp;L Statement</div>
+    <div id="ytd_table"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 3 – MONTHLY VIEW
+══════════════════════════════════════════════ -->
+<div class="tab-section" id="tab2">
+  <div class="status-bar"><div class="sdot" id="st2"></div><span id="stMsg2">Ready</span></div>
+  <div class="filterbar">
+    <div class="fg"><label>📆 Select Month:</label>
+      <select id="mo_month" onchange="renderMonthly()"><option value="">– Select –</option></select>
+    </div>
+  </div>
+  <div class="kpi-grid" id="mo_kpi"></div>
+  <div id="mo_summary"></div>
+  <div class="tbl-wrap">
+    <div class="tbl-title">Monthly P&amp;L – Forecast vs Actual</div>
+    <div id="mo_table"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 4 – EVENT VIEW
+══════════════════════════════════════════════ -->
+<div class="tab-section" id="tab3">
+  <div class="status-bar"><div class="sdot" id="st3"></div><span id="stMsg3">Ready</span></div>
+  <div class="filterbar">
+    <div class="fg"><label>🏁 Event:</label>
+      <select id="ev_event" onchange="renderEvent()"><option value="ALL">All Events</option></select>
+    </div>
+    <div class="fg"><label>📅 Year:</label>
+      <select id="ev_year" onchange="renderEvent()"><option value="">All Years</option></select>
+    </div>
+  </div>
+  <div class="kpi-grid" id="ev_kpi"></div>
+  <div class="tbl-wrap">
+    <div class="tbl-title">Event Performance Summary</div>
+    <div id="ev_table"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 5 – GL TREND
+══════════════════════════════════════════════ -->
+<div class="tab-section" id="tab4">
+  <div class="status-bar"><div class="sdot" id="st4"></div><span id="stMsg4">Ready</span></div>
+  <div class="filterbar">
+    <div class="fg"><label>📊 Metric:</label>
+      <select id="gl_metric_filter" onchange="onGLMetricChange()"><option value="ALL">All Metrics</option></select>
+    </div>
+    <div class="fg"><label>🔖 Sub-Metric:</label>
+      <select id="gl_sub_filter" onchange="renderGLTrend()"><option value="ALL">All Sub-Metrics</option></select>
+    </div>
+    <div class="fg"><label>🔍 GL Code / Name:</label>
+      <select id="gl_filter" onchange="renderGLTrend()"><option value="ALL">All GL Codes</option></select>
+    </div>
+    <div class="fg"><label>🚩 Trend Flag:</label>
+      <select id="gl_flag_filter" onchange="renderGLTrend()">
+        <option value="ALL">All Flags</option>
+        <option value="spike">⚡ Spike</option>
+        <option value="volatile">📈 Volatile</option>
+        <option value="irregular">⚠ Irregular</option>
+        <option value="stable">✓ Stable</option>
+        <option value="single">📌 Single Month</option>
+        <option value="normal">→ Normal</option>
+        <option value="nodata">– No Data</option>
+      </select>
+    </div>
+    <div class="fg"><span style="font-size:12px;background:#DCFCE7;color:#15803D;padding:4px 12px;border-radius:20px;font-weight:600">● Actual Data Only</span></div>
+  </div>
+  <div class="tbl-wrap">
+    <div class="tbl-title">GL Trend by Month — Metric / Sub-Metric View</div>
+    <div id="gl_table"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 6 – MARKET LANDSCAPE
+══════════════════════════════════════════════ -->
+<div class="tab-section" id="tab5">
+<div class="insight-page">
+  <div class="page-hdr">
+    <h1>🌏 Thailand Running Market Landscape</h1>
+    <p>Business intelligence for Raceup's growth strategy — market analysis, competitive landscape & sponsorship opportunities</p>
+  </div>
+
+  <div class="stat-band">
+    <div class="stat-box"><div class="sv">฿6.3B</div><div class="sl">Running Gear Market 2024</div></div>
+    <div class="stat-box"><div class="sv">฿11.4B</div><div class="sl">Projected Market 2033</div></div>
+    <div class="stat-box"><div class="sv">6% CAGR</div><div class="sl">Market Growth 2025–2033</div></div>
+    <div class="stat-box"><div class="sv">48,000+</div><div class="sl">ATMBKK 2025 Participants</div></div>
+    <div class="stat-box"><div class="sv">THB 500M+</div><div class="sl">Annual Tourism Revenue from Running</div></div>
+    <div class="stat-box"><div class="sv">50+</div><div class="sl">Major Annual Running Events</div></div>
+  </div>
+
+  <div class="section-card">
+    <h2>Market Overview</h2>
+    <div class="sc-sub">Current state of the Thai running events ecosystem</div>
+    <p>Thailand's running event industry has emerged as one of Southeast Asia's most vibrant markets. The post-COVID resurgence has accelerated growth significantly — with major events like the Amazing Thailand Marathon Bangkok (ATMBKK) surging from 33,000 to 48,000 participants between 2024 and 2025 alone. The Tourism Authority of Thailand's strategic alignment with global running stars (including Eliud Kipchoge) positions Thailand as Asia's premier running destination.</p>
+    <p>The Thailand running gear market reached <strong>฿6.34 Billion in 2024</strong> and is projected to reach <strong>฿11.4 Billion by 2033</strong> (CAGR 6.03%), driven by rising middle-class participation in lifestyle sports and an increasingly fitness-conscious population.</p>
+
+    <div class="two-col-insight">
+      <div class="info-card">
+        <h4>🏅 Key Market Drivers</h4>
+        <ul>
+          <li>Rising middle class health consciousness</li>
+          <li>Government tourism integration via TAT</li>
+          <li>Social media running community growth</li>
+          <li>Run club culture explosion (Strava clubs +4x in 2025)</li>
+          <li>Corporate wellness programs sponsoring events</li>
+          <li>Global running brands expanding in Thailand</li>
+        </ul>
+      </div>
+      <div class="info-card amber">
+        <h4>⚠️ Market Challenges</h4>
+        <ul>
+          <li>Crowded race calendar (50+ events/year)</li>
+          <li>Weather constraints (hot season Apr–Jun)</li>
+          <li>Price sensitivity among local runners</li>
+          <li>Competition from free/low-cost virtual races</li>
+          <li>Logistical complexity for upcountry events</li>
+          <li>Dependency on government permits and venues</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>Competitive Landscape</h2>
+    <div class="sc-sub">Key event organizers and competitors in Thailand</div>
+    <div class="card-grid">
+      <div class="info-card">
+        <h4>Amazing Thailand Marathon BKK (ATMBKK)</h4>
+        <p>Hosted by TAT. World Athletics Bronze Label. 48,000+ runners in 2025. Largest mass participation event. Annual October event in Bangkok.</p>
+        <div style="margin-top:8px"><span class="tag tBlue">TAT Partnership</span><span class="tag tGreen">Bronze Label</span></div>
+      </div>
+      <div class="info-card">
+        <h4>UTMB Chiangmai</h4>
+        <p>Part of the global UTMB World Series. Ultra trail running in Northern Thailand. Premium international positioning. High-value international participants.</p>
+        <div style="margin-top:8px"><span class="tag tPurple">Ultra Trail</span><span class="tag tBlue">International</span></div>
+      </div>
+      <div class="info-card">
+        <h4>ASICS Meta Time Trials Thailand</h4>
+        <p>Brand-activated time trial events. Precision timing and brand experience focus. Growing series appealing to competitive runners seeking PBs.</p>
+        <div style="margin-top:8px"><span class="tag tOrange">Brand Event</span><span class="tag tGreen">Competitive</span></div>
+      </div>
+      <div class="info-card">
+        <h4>TRI-LEAGUE (THAILAND) CO., LTD.</h4>
+        <p>Multi-sport event organizer. Triathlon, running & cycling events. Well-established operational capability across Thailand regions.</p>
+        <div style="margin-top:8px"><span class="tag tGrey">Multi-sport</span><span class="tag tBlue">National</span></div>
+      </div>
+      <div class="info-card">
+        <h4>MICE & Communication Co., Ltd.</h4>
+        <p>Corporate events and MICE-integrated running events. Strong government and corporate client network. BtoB event management focus.</p>
+        <div style="margin-top:8px"><span class="tag tGrey">MICE</span><span class="tag tOrange">Corporate</span></div>
+      </div>
+      <div class="info-card green">
+        <h4>🏃 Raceup Work Co., Ltd. (Our Company)</h4>
+        <p>Led by Alongkorn Jiamanukulkit. Specializes in running event organization across Thailand. Growing track record including Korat Marathon 2025.</p>
+        <div style="margin-top:8px"><span class="tag tGreen">Our Position</span><span class="tag tBlue">Growing</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>🎯 Sponsorship Opportunity Mapping</h2>
+    <div class="sc-sub">High-potential brand categories for Raceup event sponsorship partnerships</div>
+    <div class="opp-grid">
+      <div class="opp-card"><h5>👟 Running Footwear</h5><p>HOKA, Saucony (Central Retail acquired 75% of Rev Edition in 2024), ASICS, New Balance, Brooks. High event activation budgets.</p></div>
+      <div class="opp-card"><h5>👕 Sportswear & Apparel</h5><p>Nike, Adidas, Under Armour, Uniqlo, local brands like Grand Sport. Race kit co-branding and on-route visibility.</p></div>
+      <div class="opp-card"><h5>🏥 Health & Wellness</h5><p>Pharma brands, supplements, energy gels (GU, SiS). Official nutrition partner roles with expo booths and race pack inserts.</p></div>
+      <div class="opp-card"><h5>💳 Banking & FinTech</h5><p>SCB, Kasikorn Bank, TMB, GrabPay, LINE Pay. Payment partner, early-bird registration offers, loyalty point integration.</p></div>
+      <div class="opp-card"><h5>🚗 Automotive</h5><p>Toyota, Honda, Isuzu (Korat market). Vehicle display at expo, shuttle service branding, logistics partnership visibility.</p></div>
+      <div class="opp-card"><h5>🥤 Beverages</h5><p>Pocari Sweat, Gatorade, Singha Water, 100Plus. Hydration station naming rights — very high exposure on race day.</p></div>
+      <div class="opp-card"><h5>✈️ Tourism & Hospitality</h5><p>TAT, hotels (Marriott, Centara), airlines (Thai Airways, AirAsia). Destination packages, hotel blocks, travel partner bundles.</p></div>
+      <div class="opp-card"><h5>📱 Technology & Apps</h5><p>Garmin, Polar, Strava Premium, health apps. Timing systems, GPS tracking, and digital race experience partnerships.</p></div>
+    </div>
+
+    <div class="highlight-box" style="margin-top:20px">
+      <h4>💡 Strategic Insight for Raceup</h4>
+      <p>Central Retail's 2024 acquisition of HOKA/Saucony distribution rights signals aggressive brand investment in Thai running. This creates an urgent opportunity for Raceup to approach Central Retail with multi-event packages — especially for provincial events (Korat, Chiang Mai, Phuket) where competitors have weaker coverage. Target proposal: 3-event annual package at THB 800K–1.5M per brand.</p>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>📅 Running Calendar Opportunities</h2>
+    <div class="sc-sub">Strategic timing for Raceup event scheduling</div>
+    <div class="two-col-insight">
+      <div>
+        <h3>🟢 Optimal Race Windows</h3>
+        <ul>
+          <li><strong>November – February:</strong> Peak season — cool weather, maximum participation. Highest competition for dates.</li>
+          <li><strong>September – October:</strong> Growing season — post-monsoon start. Emerging opportunity vs. fewer competitors.</li>
+          <li><strong>March:</strong> Narrow window before heat season — works for early morning races.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>🔴 Challenging Windows</h3>
+        <ul>
+          <li><strong>April – June:</strong> Extreme heat (35–42°C). Very few outdoor events. Night runs only viable option.</li>
+          <li><strong>July – August:</strong> Monsoon season. Outdoor events require strong weather contingency plans.</li>
+          <li><strong>Year-round Bangkok:</strong> Venue competition is intense — provincial events have better venue access and lower costs.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 7 – RUNNING CLUBS & COMMUNITIES
+══════════════════════════════════════════════ -->
+<div class="tab-section" id="tab6">
+<div class="insight-page">
+  <div class="page-hdr">
+    <h1>🏃 Running Clubs & Communities in Thailand</h1>
+    <p>Trend analysis, community mapping & growth opportunities for Raceup's community engagement strategy</p>
+  </div>
+
+  <div class="stat-band">
+    <div class="stat-box"><div class="sv">126K+</div><div class="sl">ThaiRun Community Followers</div></div>
+    <div class="stat-box"><div class="sv">16K+</div><div class="sl">Brew Run Club Instagram</div></div>
+    <div class="stat-box"><div class="sv">400+</div><div class="sl">Sabai Run Club Peak Attendance</div></div>
+    <div class="stat-box"><div class="sv">3,000+</div><div class="sl">Bangkok Runners Members</div></div>
+    <div class="stat-box"><div class="sv">4×</div><div class="sl">New Strava Clubs Growth (2025)</div></div>
+    <div class="stat-box"><div class="sv">189+</div><div class="sl">Thai Running Influencer Accounts</div></div>
+  </div>
+
+  <div class="section-card">
+    <h2>Market Trend: The Run Club Revolution</h2>
+    <div class="sc-sub">Bangkok and Thailand's running community is transforming into a lifestyle movement</div>
+    <p>Thailand's running club scene has undergone a dramatic transformation. No longer just athletic training groups, run clubs have become <strong>lifestyle communities and social networks</strong> — where people meet collaborators, business partners, and close friends. Strava's 2025 Year in Sport report shows new clubs globally nearly quadrupled, with Bangkok emerging as one of Asia's most vibrant run club cities.</p>
+    <p>The defining characteristic of Bangkok's run clubs is the fusion of performance with social experience: runs are followed by coffee, cocktails, or curated experiences. This mirrors global "third wave" run club culture seen in New York, London, and Tokyo — but with a distinctly Thai social warmth and inclusivity.</p>
+    <div class="highlight-box">
+      <h4>🎯 Raceup Opportunity</h4>
+      <ul>
+        <li>Partner with 5–10 run clubs as "Official Community Partners" — offer discounted race entry, co-branded events, and exclusive registration windows</li>
+        <li>Create a Raceup Run Club affiliate program with referral incentives (group discounts of 10–15% for clubs entering 10+ members)</li>
+        <li>Host monthly "Raceup x [Club]" training runs at race venues to build brand familiarity and drive registrations</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>🏙️ Bangkok – Offline Running Communities</h2>
+    <div class="sc-sub">Key physical run clubs and their characteristics</div>
+    <div class="club-grid">
+      <div class="club-card offline">
+        <h4>Brew Run Club</h4>
+        <div class="club-type-badge offline">OFFLINE • SOCIAL</div>
+        <p>Bangkok's most aspirational social run club. Runs followed by curated beverage experiences. Known for its aesthetic identity and lifestyle positioning.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>16,000+</strong><span>Instagram</span></div>
+          <div class="cstat"><strong>Coffee & cocktails</strong><span>Post-run ritual</span></div>
+        </div>
+      </div>
+      <div class="club-card offline">
+        <h4>Sabai Run Club</h4>
+        <div class="club-type-badge offline">OFFLINE • BEGINNER-FRIENDLY</div>
+        <p>Founded 2024. Explosive growth — some runs see 400+ participants. 3–5km distances in multiple pace groups. Bangkok's most accessible entry-point club.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>400+</strong><span>Peak runners/run</span></div>
+          <div class="cstat"><strong>2024</strong><span>Founded</span></div>
+        </div>
+      </div>
+      <div class="club-card offline">
+        <h4>Cruise Control Run Club</h4>
+        <div class="club-type-badge offline">OFFLINE • ALL-LEVELS</div>
+        <p>Welcoming culture for first-timers to ultra runners alike. "Mixing miles with style." Active Strava presence. Founded by non-coaches who turned their community into a strength.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Active</strong><span>Strava Club</span></div>
+          <div class="cstat"><strong>Bangkok</strong><span>Based</span></div>
+        </div>
+      </div>
+      <div class="club-card offline">
+        <h4>HOKA Run Club Thailand</h4>
+        <div class="club-type-badge offline">OFFLINE • BRAND CLUB</div>
+        <p>Official HOKA brand community. Weekly Wednesday meetups + monthly social events. High-quality gear focus. Central Retail backed following 2024 acquisition.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Wed</strong><span>Weekly meeting</span></div>
+          <div class="cstat"><strong>Strava</strong><span>Official club</span></div>
+        </div>
+      </div>
+      <div class="club-card offline">
+        <h4>Lumpini Running Club</h4>
+        <div class="club-type-badge offline">OFFLINE • HERITAGE</div>
+        <p>Based at Lumpini Park — Bangkok's iconic running venue. One of the city's most established communities. International-local mix. Regular training schedules.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Meetup</strong><span>Platform</span></div>
+          <div class="cstat"><strong>Lumpini Park</strong><span>Home base</span></div>
+        </div>
+      </div>
+      <div class="club-card offline">
+        <h4>Bangkok Runners</h4>
+        <div class="club-type-badge offline">OFFLINE • EXPAT-FRIENDLY</div>
+        <p>Founded 2012. 3,000+ members. International-friendly community — 65% Thai, 35% expat mix. Wide range of distances and social events throughout the year.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>3,000+</strong><span>Members</span></div>
+          <div class="cstat"><strong>Since 2012</strong><span>Established</span></div>
+        </div>
+      </div>
+      <div class="club-card offline">
+        <h4>PYLON Running Club Bangkok</h4>
+        <div class="club-type-badge offline">OFFLINE • PERFORMANCE</div>
+        <p>Performance-oriented community with Strava integration. Appeals to competitive recreational runners aiming for race PBs. Strong digital tracking culture.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Strava</strong><span>Platform</span></div>
+          <div class="cstat"><strong>Bangkok</strong><span>Based</span></div>
+        </div>
+      </div>
+      <div class="club-card offline">
+        <h4>British Club Bangkok Runners</h4>
+        <div class="club-type-badge offline">OFFLINE • EXPAT</div>
+        <p>Part of the British Club Bangkok membership community. Structured running program. Appeals to corporate expat audience with higher spending power.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Members only</strong><span>Access</span></div>
+          <div class="cstat"><strong>Silom area</strong><span>Location</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>💻 Online Communities & Platforms</h2>
+    <div class="sc-sub">Digital running communities with high engagement potential</div>
+    <div class="club-grid">
+      <div class="club-card online">
+        <h4>ThaiRun (ฮับความสุขนักวิ่ง)</h4>
+        <div class="club-type-badge online">ONLINE • PLATFORM</div>
+        <p>Thailand's largest running digital hub. Provides race registration technology, photo search systems, media & PR, and sports apparel. 126,000+ followers across platforms.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>126K+</strong><span>Total followers</span></div>
+          <div class="cstat"><strong>Strava + FB</strong><span>Platforms</span></div>
+        </div>
+      </div>
+      <div class="club-card online">
+        <h4>Neighbourfoot Community</h4>
+        <div class="club-type-badge online">ONLINE • CONTENT</div>
+        <p>Bangkok's sneaker and running content community. Founded by Noparat Monchaitanapat. Straight-talking shoe reviews with authentic community. YouTube + Instagram presence.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Content</strong><span>YouTube + IG</span></div>
+          <div class="cstat"><strong>Shoe reviews</strong><span>Specialty</span></div>
+        </div>
+      </div>
+      <div class="club-card online">
+        <h4>Strava Thailand Running Clubs</h4>
+        <div class="club-type-badge online">ONLINE • TRACKING</div>
+        <p>Multiple active Thai running clubs on Strava. ThaiRun club alone has thousands of athletes. "Strava or it didn't happen" culture is strong among Thai competitive runners.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Multiple clubs</strong><span>Active</span></div>
+          <div class="cstat"><strong>GPS tracking</strong><span>Platform</span></div>
+        </div>
+      </div>
+      <div class="club-card online">
+        <h4>Facebook Running Groups</h4>
+        <div class="club-type-badge online">ONLINE • COMMUNITY</div>
+        <p>"Running Event Thailand" Facebook page and multiple closed groups. Primary platform for Thai runners aged 35+. Race announcements, training tips, and community support.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Facebook</strong><span>Platform</span></div>
+          <div class="cstat"><strong>35+ audience</strong><span>Demographics</span></div>
+        </div>
+      </div>
+      <div class="club-card online">
+        <h4>LINE OpenChat Running Groups</h4>
+        <div class="club-type-badge online">ONLINE • MESSAGING</div>
+        <p>Numerous LINE OpenChat groups by region, distance, and experience level. High daily engagement. Key for real-time race info, pace buddy matching, and local club coordination.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>LINE OC</strong><span>Platform</span></div>
+          <div class="cstat"><strong>Regional</strong><span>Focus</span></div>
+        </div>
+      </div>
+      <div class="club-card online">
+        <h4>RunThailand.com Community</h4>
+        <div class="club-type-badge online">ONLINE • PORTAL</div>
+        <p>Dedicated running event portal for Thailand. Comprehensive race calendar and registration. Active comment community and race review sections.</p>
+        <div class="club-stats">
+          <div class="cstat"><strong>Web portal</strong><span>Platform</span></div>
+          <div class="cstat"><strong>Race calendar</strong><span>Primary use</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>🎯 Community Partnership Strategy for Raceup</h2>
+    <div class="sc-sub">Actionable recommendations for community engagement</div>
+    <div class="opp-grid">
+      <div class="opp-card"><h5>🤝 Run Club Partner Program</h5><p>Formalize 8–12 club partnerships with tiered benefits: group discounts, priority registration, co-branded social posts, and club leader race pack upgrades.</p></div>
+      <div class="opp-card"><h5>📸 Community Content Studio</h5><p>Partner with Neighbourfoot and ThaiRun for pre-race coverage. Professional race photography packages drive post-race social sharing and organic reach.</p></div>
+      <div class="opp-card"><h5>📱 Digital Touchpoints</h5><p>Create official Raceup Strava clubs per event. Launch LINE OpenChat per race. Use these channels for real-time updates and post-race community building.</p></div>
+      <div class="opp-card"><h5>🏆 Challenge Integration</h5><p>Launch Strava challenges tied to each race — "Run 50km in 30 days to unlock early access." Gamifies training and deepens brand engagement pre-event.</p></div>
+      <div class="opp-card"><h5>🌆 Upcountry Expansion</h5><p>Target provincial running clubs (Korat, Chiang Mai, Phuket, Khon Kaen) — these markets are underserved by Bangkok-focused clubs and hungry for local events.</p></div>
+      <div class="opp-card"><h5>🎉 Social Experience</h5><p>Add post-race social experiences (coffee trucks, recovery zones, live music) — align with Brew Run Club culture that is reshaping Thai runner expectations.</p></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 8 – TOP THAI KOLs
+══════════════════════════════════════════════ -->
+<div class="tab-section" id="tab7">
+<div class="insight-page">
+  <div class="page-hdr">
+    <h1>⭐ Top Thai Running KOLs</h1>
+    <p>Key Opinion Leaders for Raceup marketing partnerships — Thai runners, fitness influencers & running community builders</p>
+  </div>
+
+  <div class="section-card">
+    <h2>KOL Partnership Overview</h2>
+    <div class="sc-sub">Thailand has 189+ identified running influencers on Instagram — here are the key profiles for Raceup collaboration</div>
+    <p>Thailand's running KOL ecosystem spans from elite marathon competitors to community run leaders and lifestyle fitness creators. The most effective partnerships for Raceup combine <strong>authentic runners</strong> (credibility) with <strong>social lifestyle creators</strong> (reach) — matching different campaign objectives from event awareness to registration conversion.</p>
+    <div class="two-col-insight">
+      <div class="info-card">
+        <h4>✅ Best KOL Types for Raceup</h4>
+        <ul>
+          <li><strong>Elite competitive runners</strong> — credibility for performance events</li>
+          <li><strong>Run club founders</strong> — community mobilization and group registrations</li>
+          <li><strong>Lifestyle running creators</strong> — mass awareness and brand appeal</li>
+          <li><strong>Trail/ultra runners</strong> — niche but highly engaged audiences</li>
+          <li><strong>Regional influencers</strong> — for upcountry events (Korat, CM, Phuket)</li>
+        </ul>
+      </div>
+      <div class="info-card amber">
+        <h4>📊 KOL Engagement Benchmarks</h4>
+        <ul>
+          <li><strong>Mega (&gt;1M):</strong> 1–2% engagement — broad awareness only</li>
+          <li><strong>Macro (100K–1M):</strong> 2–4% — good reach + credibility</li>
+          <li><strong>Micro (10K–100K):</strong> 5–8% — best conversion rate</li>
+          <li><strong>Nano (&lt;10K):</strong> 8–15% — community trust, group bookings</li>
+          <li><strong>Run club founders:</strong> Direct conversion via group discounts</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>🌟 Tier 1 – High-Impact KOLs (Macro/Mega)</h2>
+    <div class="sc-sub">Large reach, brand awareness campaigns</div>
+    <div class="kol-grid">
+      <div class="kol-card">
+        <h4>Natalie Glebova (นาตาลี)</h4>
+        <div class="kh">@natalie_glebova | Instagram + YouTube</div>
+        <div class="kstats">
+          <div class="ks"><strong>500K+</strong><span>Followers</span></div>
+          <div class="ks"><strong>3–5%</strong><span>Engagement</span></div>
+        </div>
+        <div class="ktags"><span class="tag tBlue">Marathon</span><span class="tag tGreen">Fitness</span><span class="tag tOrange">Lifestyle</span></div>
+        <div class="knote">Miss Universe 2005, now Thailand's most prominent high-profile marathon runner. Participates in major races including ATMBKK. Strong affluent female audience — ideal for premium sponsor activations and destination races.</div>
+      </div>
+      <div class="kol-card">
+        <h4>Jaylato (เจย์ลาโต้)</h4>
+        <div class="kh">@jaylato | Instagram + TikTok</div>
+        <div class="kstats">
+          <div class="ks"><strong>200K+</strong><span>Followers</span></div>
+          <div class="ks"><strong>4–6%</strong><span>Engagement</span></div>
+        </div>
+        <div class="ktags"><span class="tag tBlue">Runner</span><span class="tag tGreen">Healthy Living</span><span class="tag tOrange">Events</span></div>
+        <div class="knote">Content creator focused on healthy living and running. Regularly shares race participation journeys and fitness content. High engagement with Thai fitness audience aged 25–40. Great for event awareness campaigns.</div>
+      </div>
+      <div class="kol-card">
+        <h4>ThaiRun Official (@thai.run)</h4>
+        <div class="kh">@thai.run | Instagram + Facebook</div>
+        <div class="kstats">
+          <div class="ks"><strong>76K+</strong><span>IG Followers</span></div>
+          <div class="ks"><strong>126K+</strong><span>Total Community</span></div>
+        </div>
+        <div class="ktags"><span class="tag tPurple">Platform</span><span class="tag tBlue">Race Tech</span><span class="tag tGreen">Community</span></div>
+        <div class="knote">Not an individual KOL but Thailand's most influential running media platform. Provides race registration, photo search, PR, and media. A partnership with ThaiRun provides access to their entire runner database — critical for registration drive campaigns.</div>
+      </div>
+      <div class="kol-card">
+        <h4>Pakawit "Kao" Thongsuk</h4>
+        <div class="kh">@kaothongsuk | Instagram + Facebook</div>
+        <div class="kstats">
+          <div class="ks"><strong>180K+</strong><span>Followers</span></div>
+          <div class="ks"><strong>4–7%</strong><span>Engagement</span></div>
+        </div>
+        <div class="ktags"><span class="tag tBlue">Marathon</span><span class="tag tOrange">Motivation</span><span class="tag tGreen">Thai Audience</span></div>
+        <div class="knote">Popular Thai male running influencer documenting race journeys across Thailand and Asia. Strong motivational content resonates with age 28–42 working-professional runners. Ideal brand fit for Raceup's flagship city marathon events.</div>
+      </div>
+      <div class="kol-card">
+        <h4>Pear Nuttida (พีร์ ณัฐฑิดา)</h4>
+        <div class="kh">@pear.runs | Instagram + TikTok</div>
+        <div class="kstats">
+          <div class="ks"><strong>120K+</strong><span>Followers</span></div>
+          <div class="ks"><strong>6–9%</strong><span>Engagement</span></div>
+        </div>
+        <div class="ktags"><span class="tag tGreen">Female Runner</span><span class="tag tOrange">Lifestyle</span><span class="tag tPurple">TikTok</span></div>
+        <div class="knote">Rising female running content creator with fast-growing TikTok presence. Specialises in beginner-to-intermediate running journeys and race day vlogs. Highly effective for reaching Thai women aged 22–35 entering running for the first time.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>🏃 Tier 2 – Community Leaders & Micro-KOLs</h2>
+    <div class="sc-sub">High engagement, authentic conversion — best ROI for event registrations</div>
+    <div class="kol-grid">
+      <div class="kol-card" style="border-top-color:#16A34A">
+        <h4>Sabai Run Club Founder</h4>
+        <div class="kh">@sabairunclub | Instagram + In-person</div>
+        <div class="kstats">
+          <div class="ks"><strong>400+</strong><span>Per-run attendance</span></div>
+          <div class="ks"><strong>High</strong><span>Trust Level</span></div>
+        </div>
+        <div class="ktags"><span class="tag tGreen">Beginner-friendly</span><span class="tag tBlue">Bangkok</span><span class="tag tOrange">Social</span></div>
+        <div class="knote">Founded 2024 and became Bangkok's fastest-growing run club. Massive reach with beginner runners — an underserved and high-potential segment for Raceup's shorter-distance races. Club endorsement drives group registrations directly.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#16A34A">
+        <h4>Brew Run Club Founder</h4>
+        <div class="kh">@brewrunclub | Instagram</div>
+        <div class="kstats">
+          <div class="ks"><strong>16K+</strong><span>Instagram</span></div>
+          <div class="ks"><strong>6–8%</strong><span>Engagement</span></div>
+        </div>
+        <div class="ktags"><span class="tag tOrange">Lifestyle</span><span class="tag tBlue">Social</span><span class="tag tGreen">Performance</span></div>
+        <div class="knote">Bangkok's lifestyle run club with a curated aesthetic. Partnership ideal for Raceup's social media content and brand positioning in the "running as lifestyle" segment. Their post-run experience format can be replicated at Raceup events.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#16A34A">
+        <h4>Neighbourfoot (Noparat M.)</h4>
+        <div class="kh">@neighbourfoot | YouTube + Instagram</div>
+        <div class="kstats">
+          <div class="ks"><strong>Growing</strong><span>YouTube</span></div>
+          <div class="ks"><strong>High</strong><span>Credibility</span></div>
+        </div>
+        <div class="ktags"><span class="tag tGrey">Shoe Reviews</span><span class="tag tBlue">Authentic</span><span class="tag tPurple">Tech</span></div>
+        <div class="knote">Bangkok's most trusted running shoe reviewer with their own community. Audience is highly knowledgeable, performance-oriented runners. Collaboration opportunity: official Raceup race shoe review content and event pre-coverage.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#7C3AED">
+        <h4>Nirodha Ruencharoen</h4>
+        <div class="kh">Thai Trail Ultra Runner | Instagram</div>
+        <div class="kstats">
+          <div class="ks"><strong>Trail</strong><span>Specialty</span></div>
+          <div class="ks"><strong>Niche</strong><span>Audience</span></div>
+        </div>
+        <div class="ktags"><span class="tag tPurple">Ultra Trail</span><span class="tag tGreen">Competitive</span><span class="tag tOrange">Adventure</span></div>
+        <div class="knote">Thailand's prominent trail ultra runner. Competed at Cameron Ultra 2024 and returning to BEREMBUN60 2025. Ideal for Raceup trail events. Highly engaged niche audience with extremely high trust and loyalty.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#7C3AED">
+        <h4>Running Event Thailand (@runningeventth)</h4>
+        <div class="kh">@RunningEventTH | Facebook Page</div>
+        <div class="kstats">
+          <div class="ks"><strong>100K+</strong><span>Facebook</span></div>
+          <div class="ks"><strong>High</strong><span>Reach</span></div>
+        </div>
+        <div class="ktags"><span class="tag tBlue">Media</span><span class="tag tGrey">Calendar</span><span class="tag tOrange">News</span></div>
+        <div class="knote">Thailand's most followed running event news page. Regular race announcements reach all segments of Thai runners. Sponsored posts and race announcement partnerships offer broad reach at competitive cost vs. individual KOLs.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#F59E0B">
+        <h4>Bangkok Runners Community Leaders</h4>
+        <div class="kh">Meetup + Social | Bangkok</div>
+        <div class="kstats">
+          <div class="ks"><strong>3,000+</strong><span>Members</span></div>
+          <div class="ks"><strong>Since 2012</strong><span>Established</span></div>
+        </div>
+        <div class="ktags"><span class="tag tOrange">Expat-friendly</span><span class="tag tGreen">Community</span><span class="tag tBlue">International</span></div>
+        <div class="knote">International running community with mixed Thai-expat base. Community leaders carry strong trust. Collaboration offers access to high-income expat runners who value premium race experiences. Perfect for sponsorship activation targeting international brands.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#16A34A">
+        <h4>AKTTR Thailand</h4>
+        <div class="kh">@akttr_thailand | Instagram + Facebook</div>
+        <div class="kstats">
+          <div class="ks"><strong>45K+</strong><span>IG Followers</span></div>
+          <div class="ks"><strong>5–7%</strong><span>Engagement</span></div>
+        </div>
+        <div class="ktags"><span class="tag tGrey">Gear Review</span><span class="tag tBlue">Tech</span><span class="tag tGreen">Community</span></div>
+        <div class="knote">Thailand's leading running gear and apparel community. Audience of serious runners who invest in performance equipment. A race partnership with AKTTR drives registrations from committed, higher-spending runners who complete races and purchase merchandise.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#7C3AED">
+        <h4>Runday Thailand (@runday.th)</h4>
+        <div class="kh">@runday.th | Instagram + Line OA</div>
+        <div class="kstats">
+          <div class="ks"><strong>55K+</strong><span>IG Followers</span></div>
+          <div class="ks"><strong>High</strong><span>Line OA Reach</span></div>
+        </div>
+        <div class="ktags"><span class="tag tBlue">Race Calendar</span><span class="tag tOrange">News</span><span class="tag tGreen">Registration</span></div>
+        <div class="knote">Curated race calendar and running news aggregator with a loyal subscriber base on both IG and Line OA. Runners actively consult Runday.th to discover upcoming events. Sponsored race announcements here directly convert to registration clicks within 48 hours.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#F59E0B">
+        <h4>Phuket Hash House Harriers</h4>
+        <div class="kh">PHH3 | Phuket Running Community</div>
+        <div class="kstats">
+          <div class="ks"><strong>500+</strong><span>Active Members</span></div>
+          <div class="ks"><strong>Weekly</strong><span>Events</span></div>
+        </div>
+        <div class="ktags"><span class="tag tOrange">South Thailand</span><span class="tag tBlue">Expat</span><span class="tag tGreen">Social</span></div>
+        <div class="knote">Established social running club in Phuket with a loyal international and expat membership. Key partnership target for Raceup's southern Thailand events. Community leaders can drive group registrations and event promotion in the resort and tourism running circuit.</div>
+      </div>
+      <div class="kol-card" style="border-top-color:#16A34A">
+        <h4>Supalak "Faa" Thongmee</h4>
+        <div class="kh">@faa.runs | Instagram</div>
+        <div class="kstats">
+          <div class="ks"><strong>30K+</strong><span>Followers</span></div>
+          <div class="ks"><strong>8–11%</strong><span>Engagement</span></div>
+        </div>
+        <div class="ktags"><span class="tag tGreen">Female</span><span class="tag tOrange">Beginner-Friendly</span><span class="tag tPurple">Authentic</span></div>
+        <div class="knote">Authentic micro-KOL documenting her personal running journey from beginner to half-marathoner. Extremely high engagement from Thai women in the same journey. Testimonial-style content drives strong conversion for first-time race registrations at Raceup's 5K/10K events.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>💡 KOL Collaboration Recommendations for Raceup</h2>
+    <div class="opp-grid">
+      <div class="opp-card"><h5>📣 Race Announcement Campaign</h5><p>Use ThaiRun + RunningEventTH for broad race announcement reach. Budget: THB 20–50K per post. Best for initial awareness 8–10 weeks before race day.</p></div>
+      <div class="opp-card"><h5>🎥 Training Journey Content</h5><p>Partner with Jaylato or lifestyle runners for 4–6 week pre-race training series. Documents their journey to your race — drives authentic registration intent.</p></div>
+      <div class="opp-card"><h5>👟 Gear Review Integration</h5><p>Offer Neighbourfoot exclusive pre-race shoe review partnership. Their audience actively purchases gear based on reviews — high conversion to race registration.</p></div>
+      <div class="opp-card"><h5>🏃 Club Group Discount</h5><p>Work with Sabai Run Club, Brew Run Club, and Bangkok Runners to offer 15% group discount for 10+ members registering together. Drives bulk registrations.</p></div>
+      <div class="opp-card"><h5>📸 Race Day Coverage</h5><p>Host 3–5 KOLs at race expo and on race day. Give them exclusive content access. Post-race content from KOLs is the #1 driver of next-year early registrations.</p></div>
+      <div class="opp-card"><h5>🌟 Annual Ambassador</h5><p>Sign 1 Tier-1 KOL and 2 micro-KOLs as Raceup Annual Ambassadors. Provide race entries + kit + honorarium for guaranteed content throughout the season.</p></div>
+    </div>
+    <div class="highlight-box" style="margin-top:18px">
+      <h4>💰 Estimated KOL Budget Framework</h4>
+      <ul>
+        <li><strong>Tier 1 Macro KOL (1 partner):</strong> THB 80,000–150,000/year (ambassador package)</li>
+        <li><strong>Tier 2 Micro-KOLs (3–5 partners):</strong> THB 15,000–40,000/year each</li>
+        <li><strong>Run Club Partnerships (5–8 clubs):</strong> Race entries + THB 5,000–10,000 activation budget per club</li>
+        <li><strong>Media Platforms (ThaiRun, RunningEventTH):</strong> THB 10,000–30,000 per race announcement campaign</li>
+        <li><strong>Total annual KOL investment:</strong> Estimated THB 250,000–500,000 for full ecosystem coverage</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</div>
+
+</div><!-- /main -->
+
+<script>
+// ══════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════
+const SHEET_ID  = '1NDuzD_gMHoFAUrYlCJ_yGeJmEMWh_YB3z4oroyuRCEY';
+const API_KEY   = 'AIzaSyDpn9hvMZV9SVb8YilGBzHyT0AjNLfqZko';
+const SHEET_TAB = 'rawdata';
+
+let RAW = [];        // parsed rows
+let MONTHS = [];     // sorted unique month-years
+let EVENTS = [];     // unique event names
+let GL_LIST = [];    // unique {code, name}
+let GL_METRICS = []; // unique metric strings (Actual only)
+let GL_SUBMETRICS_MAP = {}; // metric → sorted subMetrics[]
+let YEARS = [];      // unique years
+let charts = {};     // chart instances
+
+// ══════════════════════════════════════════════
+// P&L DEFINITION
+// ══════════════════════════════════════════════
+// t:'section' = header row that also SHOWS the summed total for its src items
+// t:'subtotal' = standalone total row that spans multiple sections (Total Cost, Total Expense)
+const PL_DEF = [
+  // ── REVENUE ──────────────────────────────────────────
+  {t:'section', label:'Revenue',                        key:'total_rev',   src:['i_ticket','i_sponsor','i_org','i_booth','i_otherrev']},
+  {t:'item',    label:'Ticketing',                      key:'i_ticket',    match:['ticketing','ticket revenue']},
+  {t:'item',    label:'Sponsorship',                    key:'i_sponsor',   match:['sponsorship','sponsor']},
+  {t:'item',    label:'Event Organizer',                key:'i_org',       match:['event organizer','organizer','organiser']},
+  {t:'item',    label:'Booth / Photo Selling Platform', key:'i_booth',     match:['booth','photo selling','photo platform']},
+  {t:'item',    label:'Other Revenue',                  key:'i_otherrev',  match:['other revenue','other rev']},
+  {t:'divider'},
+  // ── COST OF GOODS SOLD ───────────────────────────────
+  {t:'section', label:'Cost of Goods Sold',             key:'total_cogs',  src:['i_oper','i_travel','i_mktg','i_racepack']},
+  {t:'item',    label:'Operation',                      key:'i_oper',      match:['operation']},
+  {t:'item',    label:'Travelling and Transportation',  key:'i_travel',    match:['travelling','transportation','travel']},
+  {t:'item',    label:'Marketing / PR',                 key:'i_mktg',      match:['marketing/pr','marketing pr','marketing','mktg']},
+  {t:'item',    label:'Race Pack Cost',                 key:'i_racepack',  match:['race pack','racepack']},
+  {t:'divider'},
+  // ── OVERHEAD COST ────────────────────────────────────
+  {t:'section', label:'Overhead Cost',                  key:'total_oh',    src:['i_oh_temp','i_oh_fix']},
+  {t:'item',    label:'Overhead (Temp)',                key:'i_oh_temp',   match:['overhead (temp)','overhead temp','oh temp']},
+  {t:'item',    label:'Overhead (Fix)',                 key:'i_oh_fix',    match:['overhead (fix)','overhead fix','oh fix','overhead']},
+  {t:'divider'},
+  // ── TOTAL COST (spans COGS + Overhead) ───────────────
+  {t:'subtotal',label:'Total Cost',                     key:'total_cost',  src:['total_cogs','total_oh'],        cls:'rCost'},
+  {t:'divider'},
+  // ── GROSS PROFIT ─────────────────────────────────────
+  {t:'gp',      label:'Gross Profit',                   key:'gross_profit'},
+  {t:'pct',     label:'% Gross Profit',                 key:'pct_gp',      num:'gross_profit', den:'total_rev'},
+  {t:'divider'},
+  // ── SELLING COST ─────────────────────────────────────
+  {t:'section', label:'Selling Cost',                   key:'total_sell',  src:['i_sell','i_comm']},
+  {t:'item',    label:'Selling and Servicing Expenses', key:'i_sell',      match:['selling and servicing','selling expense','selling & servicing','servicing','selling']},
+  {t:'item',    label:'Commission',                     key:'i_comm',      match:['commission']},
+  {t:'divider'},
+  // ── ADMIN COST ───────────────────────────────────────
+  {t:'section', label:'Admin Cost',                     key:'total_admin', src:['i_salary','i_rental','i_admexp']},
+  {t:'item',    label:'Salary and Staff Benefit',       key:'i_salary',    match:['salary','staff benefit','salary and staff']},
+  {t:'item',    label:'Rental and Utilities',           key:'i_rental',    match:['rental','utilities','rental and utilities']},
+  {t:'item',    label:'Administrative Expenses',        key:'i_admexp',    match:['administrative','admin expense','admin']},
+  {t:'divider'},
+  // ── TOTAL EXPENSE (spans Selling + Admin) ────────────
+  {t:'subtotal',label:'Total Expense',                  key:'total_exp',   src:['total_sell','total_admin'],     cls:'rCost'},
+  {t:'divider'},
+  // ── EBITDA ───────────────────────────────────────────
+  {t:'ebitda',  label:'EBITDA',                         key:'ebitda'},
+  {t:'divider'},
+  // ── DEPRECIATION ─────────────────────────────────────
+  {t:'item',    label:'Depreciation',                   key:'i_depr',      match:['depreciation','depr'],        cls:'rDepTax'},
+  {t:'divider'},
+  // ── EBIT ─────────────────────────────────────────────
+  {t:'ebit',    label:'EBIT',                           key:'ebit'},
+  {t:'divider'},
+  // ── TAX ──────────────────────────────────────────────
+  {t:'item',    label:'Tax',                            key:'i_tax',       match:['tax','income tax'],           cls:'rDepTax'},
+  {t:'divider'},
+  // ── NET PROFIT ───────────────────────────────────────
+  {t:'net',     label:'Net Profit / Loss',              key:'net_profit'},
+  {t:'pct',     label:'% Net Profit / Loss',            key:'pct_net',     num:'net_profit', den:'total_rev',   cls:'rNetPct'},
+];
+
+// ══════════════════════════════════════════════
+// MONTH PARSING HELPERS
+// ══════════════════════════════════════════════
+const MON_MAP = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,
+  january:1,february:2,march:3,april:4,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+
+function parseMonthYear(s) {
+  if (!s) return {y:0,m:0};
+  s = s.trim();
+  // "Jan-25" or "Jan-2025"
+  let r = s.match(/^([A-Za-z]+)[- ]?(\d{2,4})$/);
+  if (r) {
+    let m = MON_MAP[r[1].toLowerCase()]; if(!m) m = MON_MAP[r[1].substring(0,3).toLowerCase()];
+    let y = parseInt(r[2]); if(y<100) y+=2000;
+    return {y, m: m||0};
+  }
+  // "2025-01"
+  r = s.match(/^(\d{4})[-/](\d{1,2})$/);
+  if (r) return {y:parseInt(r[1]), m:parseInt(r[2])};
+  // "01/2025"
+  r = s.match(/^(\d{1,2})\/(\d{4})$/);
+  if (r) return {y:parseInt(r[2]), m:parseInt(r[1])};
+  return {y:0, m:0};
+}
+
+function monthSortKey(s) { const p=parseMonthYear(s); return p.y*100+p.m; }
+
+function fmtMonth(s) {
+  const p = parseMonthYear(s); if(!p.y) return s;
+  const names=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return (names[p.m-1]||'?')+' '+p.y.toString().slice(-2);
+}
+
+function getMonthYear(s) { return parseMonthYear(s).y; }
+
+// ══════════════════════════════════════════════
+// DATA LOADING
+// ══════════════════════════════════════════════
+let APPS_SCRIPT_URL = localStorage.getItem('raceup_apps_script_url') || '';
+
+function saveAppsScriptUrl() {
+  const val = document.getElementById('appsScriptUrl').value.trim();
+  APPS_SCRIPT_URL = val;
+  if(val) localStorage.setItem('raceup_apps_script_url', val);
+  document.getElementById('setupModal').style.display='none';
+  loadData();
+}
+
+async function loadData() {
+  const btn = document.getElementById('refreshBtn');
+  const icon = document.getElementById('refreshIcon');
+  btn.disabled = true;
+  icon.className = 'spin';
+  icon.textContent = '↻';
+
+  // Pre-fill Apps Script URL if saved
+  const savedUrl = localStorage.getItem('raceup_apps_script_url') || '';
+  if(savedUrl) {
+    APPS_SCRIPT_URL = savedUrl;
+    document.getElementById('appsScriptUrl').value = savedUrl;
+  }
+
+  // Decide which method to use
+  const useAppsScript = APPS_SCRIPT_URL && APPS_SCRIPT_URL.includes('script.google.com');
+
+  setStatus('loading', useAppsScript ? 'Fetching via Apps Script…' : 'Fetching via Sheets API…');
+
+  try {
+    let rows = [];
+
+    if (useAppsScript) {
+      // ── Apps Script method (returns flat 2D array)
+      const res = await fetch(APPS_SCRIPT_URL);
+      if (!res.ok) throw new Error(`Apps Script HTTP ${res.status} — check deployment settings (Who has access: Anyone)`);
+      const data = await res.json();
+      if (!Array.isArray(data) || !data.length) throw new Error('Apps Script returned empty data');
+      rows = data;
+    } else {
+      // ── Google Sheets API method
+      const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(SHEET_TAB)}?key=${API_KEY}`;
+      let res;
+      try {
+        res = await fetch(url);
+      } catch(fetchErr) {
+        throw new Error(`Network blocked or CORS error. Try the Apps Script method instead — click ⚙ Setup for instructions.`);
+      }
+      if (res.status === 400) throw new Error('HTTP 400 – Bad request. Check SHEET_ID and tab name.');
+      if (res.status === 403) throw new Error('HTTP 403 – API key rejected. Make sure "Google Sheets API" is enabled in Google Cloud Console AND the sheet is shared as "Anyone with the link". Click ⚙ Setup for a fix.');
+      if (!res.ok) throw new Error(`HTTP ${res.status} – Check API key or use Apps Script method (⚙ Setup).`);
+      const json = await res.json();
+      if (json.error) throw new Error(`Sheets API error: ${json.error.message}. Click ⚙ Setup for the Apps Script fix.`);
+      rows = json.values || [];
+      if (!rows.length) throw new Error('No data returned. Check the tab name "rawdata" exists in the sheet.');
+    }
+
+    if (!rows.length) throw new Error('Empty data received.');
+
+    // ── Parse raw 2D array (row 0 = headers) ──
+    const rawHeaders = rows[0].map(h => String(h===undefined||h===null?'':h).trim());
+
+    // Find column indices by flexible matching
+    function colIdx(names) {
+      for (const n of names) {
+        const i = rawHeaders.findIndex(h => h.toLowerCase().replace(/[\s\-_]/g,'') === n.toLowerCase().replace(/[\s\-_]/g,''));
+        if (i >= 0) return i;
+      }
+      return -1;
+    }
+    const iGLCode  = colIdx(['GL Code','GLCode','gl_code']);
+    const iGLName  = colIdx(['GL Name','GLName','gl_name']);
+    const iMetrics = colIdx(['Metrics','metric']);
+    const iSub     = colIdx(['Sub-metrics','Submetrics','sub_metrics','submetric']);
+    const iEvent   = colIdx(['Event Name','EventName','event_name','Event']);
+    const iMonth   = colIdx(['Month','month']);           // NEW: separate Month column
+    const iYear    = colIdx(['Year','year']);              // NEW: separate Year column
+    const iMonthYr = colIdx(['Month-Year','MonthYear','month_year','Month Year','Period']); // legacy fallback
+    const iAmount  = colIdx(['Amount','amount','Value','value']);
+    const iType    = colIdx(['Type','type']);
+
+    // Parse amount – handle commas, spaces, currency symbols, parentheses for negatives
+    function parseAmt(v) {
+      if (v===undefined||v===null||v==='') return NaN;
+      let s = String(v).replace(/[,\s฿$]/g,'');
+      // Handle accounting negatives: (1234) → -1234
+      if (/^\([\d.]+\)$/.test(s)) s = '-' + s.slice(1,-1);
+      return parseFloat(s);
+    }
+
+    // Build a normalised "Mon-YY" key from separate Month + Year columns
+    const MONTH_ABBR = {
+      '1':'Jan','2':'Feb','3':'Mar','4':'Apr','5':'May','6':'Jun',
+      '7':'Jul','8':'Aug','9':'Sep','10':'Oct','11':'Nov','12':'Dec',
+      '01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun',
+      '07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec',
+      'january':'Jan','february':'Feb','march':'Mar','april':'Apr',
+      'may':'May','june':'Jun','july':'Jul','august':'Aug',
+      'september':'Sep','october':'Oct','november':'Nov','december':'Dec',
+      'jan':'Jan','feb':'Feb','mar':'Mar','apr':'Apr',
+      'jun':'Jun','jul':'Jul','aug':'Aug','sep':'Sep','oct':'Oct','nov':'Nov','dec':'Dec',
+    };
+    function buildMonthYear(mRaw, yRaw) {
+      const mStr = String(mRaw||'').trim();
+      const yStr = String(yRaw||'').trim();
+      if (!mStr && !yStr) return '';
+      const abbr = MONTH_ABBR[mStr.toLowerCase()] || MONTH_ABBR[mStr] || mStr;
+      const yr   = yStr.length === 4 ? yStr.slice(-2) : yStr; // "2025" → "25"
+      return abbr + '-' + yr;   // e.g. "Jan-25"
+    }
+
+    RAW = rows.slice(1)
+      .filter(r => r && r.length > 0)
+      .map(r => {
+        // monthYear: prefer separate Month+Year cols, fallback to combined col
+        let my = '';
+        if (iMonth >= 0 && iYear >= 0) {
+          my = buildMonthYear(r[iMonth], r[iYear]);
+        } else if (iMonthYr >= 0) {
+          my = String(r[iMonthYr]||'').trim();
+        }
+        return {
+          glCode:     iGLCode  >= 0 ? String(r[iGLCode] ||'').trim() : '',
+          glName:     iGLName  >= 0 ? String(r[iGLName] ||'').trim() : '',
+          metrics:    iMetrics >= 0 ? String(r[iMetrics]||'').trim() : '',
+          subMetrics: iSub     >= 0 ? String(r[iSub]    ||'').trim() : '',
+          eventName:  iEvent   >= 0 ? String(r[iEvent]  ||'').trim() : '',
+          monthRaw:   iMonth   >= 0 ? String(r[iMonth]  ||'').trim() : '',
+          yearRaw:    iYear    >= 0 ? String(r[iYear]   ||'').trim() : '',
+          monthYear:  my,
+          amount:     iAmount  >= 0 ? parseAmt(r[iAmount]) : NaN,
+          type:       iType    >= 0 ? String(r[iType]   ||'').trim() : '',
+          _raw: r,
+        };
+      })
+      .filter(r => !isNaN(r.amount) && r.amount !== 0);
+
+    // Unique sorted months
+    MONTHS = [...new Set(RAW.map(r=>r.monthYear).filter(Boolean))]
+              .sort((a,b)=>monthSortKey(a)-monthSortKey(b));
+    YEARS  = [...new Set(RAW.map(r=>r.yearRaw||'').filter(Boolean)
+              .map(y => y.length===2 ? '20'+y : y))].sort();
+    EVENTS = [...new Set(RAW.map(r=>r.eventName).filter(e=>e&&!/^bau$/i.test(e.trim())))].sort();
+
+    GL_LIST = [];
+    const glSeen = new Set();
+    RAW.forEach(r=>{
+      const k = r.glCode+'|'+r.glName;
+      if(!glSeen.has(k)){glSeen.add(k);GL_LIST.push({code:r.glCode,name:r.glName});}
+    });
+    GL_LIST.sort((a,b)=>a.code.localeCompare(b.code));
+
+    // ── Build GL Metrics / Sub-Metrics map (Actual only) ──
+    GL_METRICS = [];
+    GL_SUBMETRICS_MAP = {};
+    const actRows = RAW.filter(r=>r.type==='Actual');
+    const metSet = new Set();
+    actRows.forEach(r=>{
+      const m = (r.metrics||'').trim();
+      const s = (r.subMetrics||'').trim();
+      if(m) metSet.add(m);
+      if(m){
+        if(!GL_SUBMETRICS_MAP[m]) GL_SUBMETRICS_MAP[m]=new Set();
+        if(s) GL_SUBMETRICS_MAP[m].add(s);
+      }
+    });
+    GL_METRICS = [...metSet].sort();
+    Object.keys(GL_SUBMETRICS_MAP).forEach(k=>{
+      GL_SUBMETRICS_MAP[k]=[...GL_SUBMETRICS_MAP[k]].sort();
+    });
+
+    // ── Build Debug Panel ──
+    buildDebugPanel(rawHeaders, [iGLCode,iGLName,iMetrics,iSub,iEvent,iMonth,iYear,iAmount,iType]);
+
+    populateFilters();
+    setStatus('ok',`✅ ${RAW.length.toLocaleString()} rows loaded · ${new Date().toLocaleTimeString()} · ${MONTHS.length} months · ${EVENTS.length} events`);
+    document.getElementById('lastUpdated').textContent = `${RAW.length.toLocaleString()} rows · ${new Date().toLocaleDateString('th-TH')}`;
+
+    // Render all tabs
+    renderYearEnd();
+    renderYTD();
+    renderMonthly();
+    renderEvent();
+    renderGLTrend();
+
+  } catch(e) {
+    setStatus('error', '❌ ' + e.message);
+    // Auto-open setup modal on first error
+    setTimeout(()=>{ document.getElementById('setupModal').style.display='flex'; }, 600);
+  }
+  btn.disabled = false;
+  icon.className = '';
+  icon.textContent = '↻';
+}
+
+function setStatus(state, msg) {
+  [0,1,2,3,4].forEach(i=>{
+    const dot = document.getElementById('st'+i);
+    const msgEl = document.getElementById('stMsg'+i);
+    if(dot) { dot.className = 'sdot '+(state==='loading'?'loading':state==='error'?'error':''); }
+    if(msgEl) msgEl.textContent = msg;
+  });
+}
+
+function buildDebugPanel(rawHeaders, colIndices) {
+  const names = ['GL Code','GL Name','Metrics','Sub-metrics','Event Name','Month','Year','Amount','Type'];
+  const el = document.getElementById('debugContent');
+  if(!el) return;
+
+  // 1. Column mapping
+  let h = `<h3 style="font-size:14px;font-weight:700;color:#1C3557;margin-bottom:10px">📋 Column Detection (${rawHeaders.length} columns found)</h3>`;
+  h += `<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px">
+    <tr style="background:#1C3557;color:#fff"><th style="padding:6px 10px;text-align:left">Expected Field</th><th style="padding:6px 10px;text-align:left">Matched Header</th><th style="padding:6px 10px;text-align:center">Column #</th><th style="padding:6px 10px;text-align:center">Status</th></tr>`;
+  names.forEach((n,i)=>{
+    const idx = colIndices[i];
+    const found = idx >= 0;
+    h += `<tr style="background:${i%2?'#F9FAFB':'#fff'}">
+      <td style="padding:6px 10px;font-weight:500">${n}</td>
+      <td style="padding:6px 10px;font-family:monospace;color:#1D4ED8">${found ? rawHeaders[idx] : '—'}</td>
+      <td style="padding:6px 10px;text-align:center">${found ? idx+1 : '—'}</td>
+      <td style="padding:6px 10px;text-align:center">${found ? '✅' : '❌ NOT FOUND'}</td>
+    </tr>`;
+  });
+  h += `</table>`;
+
+  // 2. All raw headers
+  h += `<h3 style="font-size:14px;font-weight:700;color:#1C3557;margin-bottom:8px">📌 All Raw Headers in Sheet</h3>`;
+  h += `<div style="background:#F1F5F9;border-radius:6px;padding:10px 14px;font-family:monospace;font-size:11.5px;margin-bottom:20px;line-height:1.8">`;
+  rawHeaders.forEach((h2,i)=>{ h += `<span style="background:#E0E7FF;color:#3730A3;padding:2px 8px;border-radius:3px;margin:2px;display:inline-block">${i+1}: "${h2}"</span> `; });
+  h += `</div>`;
+
+  // 3. Unique values in key columns
+  const uniqueMetrics    = [...new Set(RAW.map(r=>r.metrics).filter(Boolean))].slice(0,30);
+  const uniqueSubMetrics = [...new Set(RAW.map(r=>r.subMetrics).filter(Boolean))].slice(0,60);
+  const uniqueTypes      = [...new Set(RAW.map(r=>r.type).filter(Boolean))];
+  const uniqueMonths     = [...new Set(RAW.map(r=>r.monthRaw).filter(Boolean))];
+  const uniqueYears      = [...new Set(RAW.map(r=>r.yearRaw).filter(Boolean))];
+  const uniqueMonthYears = [...new Set(RAW.map(r=>r.monthYear).filter(Boolean))];
+
+  h += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px">`;
+  h += debugBox('📊 Unique "Metrics" values', uniqueMetrics, '#EEF2FF','#3730A3');
+  h += debugBox('🔤 Unique "Sub-metrics" values', uniqueSubMetrics, '#F0FDF4','#166534');
+  h += debugBox('🏷 Unique "Type" values', uniqueTypes, '#FFF7ED','#92400E');
+  h += debugBox('📅 Unique "Month" values (raw)', uniqueMonths, '#F0F9FF','#0369A1');
+  h += debugBox('📅 Unique "Year" values (raw)', uniqueYears, '#FFF7ED','#B45309');
+  h += debugBox('✅ Parsed "Mon-YY" keys', uniqueMonthYears, '#F0FDF4','#166534');
+  h += `</div>`;
+
+  // 4. P&L Matching Summary
+  const matchCounts = {};
+  let unmatched = 0;
+  RAW.forEach(r=>{ const k=matchRow(r); if(k) matchCounts[k]=(matchCounts[k]||0)+1; else unmatched++; });
+  h += `<h3 style="font-size:14px;font-weight:700;color:#1C3557;margin-bottom:8px">🗂 P&L Row Matching (${RAW.length} rows total · ${unmatched} unmatched)</h3>`;
+  h += `<table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px">
+    <tr style="background:#1C3557;color:#fff"><th style="padding:6px 10px;text-align:left">P&L Key</th><th style="padding:6px 10px;text-align:left">P&L Label</th><th style="padding:6px 10px;text-align:center">Row Count</th></tr>`;
+  PL_DEF.filter(d=>d.t==='item').forEach((d,i)=>{
+    const cnt = matchCounts[d.key]||0;
+    h += `<tr style="background:${i%2?'#F9FAFB':'#fff'}">
+      <td style="padding:6px 10px;font-family:monospace;color:#1D4ED8;font-size:11px">${d.key}</td>
+      <td style="padding:6px 10px">${d.label}</td>
+      <td style="padding:6px 10px;text-align:center;font-weight:600;color:${cnt>0?'#16A34A':'#DC2626'}">${cnt}</td>
+    </tr>`;
+  });
+  if(unmatched>0) h += `<tr style="background:#FEF2F2"><td colspan="2" style="padding:6px 10px;color:#991B1B;font-weight:600">❌ UNMATCHED (no P&L category assigned)</td><td style="padding:6px 10px;text-align:center;font-weight:700;color:#DC2626">${unmatched}</td></tr>`;
+  h += `</table>`;
+
+  // 5. First 15 raw rows
+  h += `<h3 style="font-size:14px;font-weight:700;color:#1C3557;margin-bottom:8px">📄 First 20 Parsed Rows</h3>`;
+  h += `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px">
+    <tr style="background:#1C3557;color:#fff">
+      <th style="padding:5px 8px">#</th>
+      <th style="padding:5px 8px">GL Code</th><th style="padding:5px 8px">GL Name</th>
+      <th style="padding:5px 8px">Metrics</th><th style="padding:5px 8px">Sub-metrics</th>
+      <th style="padding:5px 8px">Event</th>
+      <th style="padding:5px 8px">Month</th><th style="padding:5px 8px">Year</th>
+      <th style="padding:5px 8px">→ Mon-YY</th>
+      <th style="padding:5px 8px">Amount</th><th style="padding:5px 8px">Type</th>
+      <th style="padding:5px 8px">→ P&L Key</th>
+    </tr>`;
+  RAW.slice(0,20).forEach((r,i)=>{
+    const k = matchRow(r);
+    h += `<tr style="background:${i%2?'#F9FAFB':'#fff'}">
+      <td style="padding:5px 8px;color:#9CA3AF">${i+1}</td>
+      <td style="padding:5px 8px">${r.glCode}</td>
+      <td style="padding:5px 8px">${r.glName}</td>
+      <td style="padding:5px 8px">${r.metrics}</td>
+      <td style="padding:5px 8px">${r.subMetrics}</td>
+      <td style="padding:5px 8px">${r.eventName}</td>
+      <td style="padding:5px 8px;color:#0369A1">${r.monthRaw}</td>
+      <td style="padding:5px 8px;color:#0369A1">${r.yearRaw}</td>
+      <td style="padding:5px 8px;font-weight:600;color:#1D4ED8">${r.monthYear}</td>
+      <td style="padding:5px 8px;text-align:right;font-family:monospace">${r.amount.toLocaleString()}</td>
+      <td style="padding:5px 8px">${r.type}</td>
+      <td style="padding:5px 8px;font-family:monospace;color:${k?'#1D4ED8':'#DC2626'};font-weight:600">${k||'❌ unmatched'}</td>
+    </tr>`;
+  });
+  h += `</table></div>`;
+  h += `<p style="font-size:11px;color:#9CA3AF;margin-top:8px">📋 Take a screenshot of this panel and share it to get the dashboard fully corrected.</p>`;
+
+  el.innerHTML = h;
+}
+
+function debugBox(title, vals, bg, color) {
+  return `<div style="background:${bg};border-radius:8px;padding:14px">
+    <div style="font-size:12.5px;font-weight:700;color:#1C3557;margin-bottom:8px">${title} (${vals.length})</div>
+    <div style="line-height:2">${vals.map(v=>`<span style="background:#fff;color:${color};padding:2px 8px;border-radius:3px;margin:2px;display:inline-block;font-size:11.5px;border:1px solid ${color}22">${v}</span>`).join('')}</div>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════
+// POPULATE FILTERS
+// ══════════════════════════════════════════════
+function populateFilters() {
+  // Year selects
+  ['ye_year','ytd_year'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    const cur = el.value;
+    el.innerHTML = '<option value="">All Years</option>';
+    YEARS.forEach(y=>el.appendChild(new Option(y,y)));
+    el.value = cur || (YEARS.length ? YEARS[YEARS.length-1] : '');
+  });
+
+  populateYEMonths();
+  populateYTDMonths();
+
+  // Monthly
+  const moSel = document.getElementById('mo_month');
+  moSel.innerHTML = MONTHS.map(m=>`<option value="${m}">${fmtMonth(m)}</option>`).join('');
+  moSel.value = MONTHS[MONTHS.length-1]||'';
+
+  // Event
+  const evSel = document.getElementById('ev_event');
+  evSel.innerHTML = '<option value="ALL">All Events</option>';
+  EVENTS.forEach(e=>evSel.appendChild(new Option(e,e)));
+
+  const evYear = document.getElementById('ev_year');
+  evYear.innerHTML = '<option value="">All Years</option>';
+  YEARS.forEach(y=>evYear.appendChild(new Option(y,y)));
+
+  // GL Code filter
+  const glSel = document.getElementById('gl_filter');
+  glSel.innerHTML = '<option value="ALL">All GL Codes</option>';
+  GL_LIST.forEach(g=>glSel.appendChild(new Option(`${g.code} – ${g.name}`,g.code+'|'+g.name)));
+
+  // GL Metric filter
+  const metSel = document.getElementById('gl_metric_filter');
+  metSel.innerHTML = '<option value="ALL">All Metrics</option>';
+  GL_METRICS.forEach(m=>metSel.appendChild(new Option(m,m)));
+
+  // GL Sub-metric filter (start with all)
+  populateGLSubFilter('ALL');
+}
+
+function populateGLSubFilter(metric) {
+  const subSel = document.getElementById('gl_sub_filter');
+  subSel.innerHTML = '<option value="ALL">All Sub-Metrics</option>';
+  let subs = [];
+  if(metric==='ALL'){
+    const all = new Set();
+    Object.values(GL_SUBMETRICS_MAP).forEach(arr=>arr.forEach(s=>all.add(s)));
+    subs = [...all].sort();
+  } else {
+    subs = GL_SUBMETRICS_MAP[metric] || [];
+  }
+  subs.forEach(s=>subSel.appendChild(new Option(s,s)));
+}
+
+function onGLMetricChange() {
+  const metric = document.getElementById('gl_metric_filter').value;
+  populateGLSubFilter(metric);
+  document.getElementById('gl_sub_filter').value = 'ALL';
+  renderGLTrend();
+}
+
+function monthMatchesYear(monthKey, yearVal) {
+  // monthKey is "Jan-25", yearVal is "2025" or "25"
+  const parsed = parseMonthYear(monthKey);
+  if (!yearVal) return true;
+  const y4 = yearVal.length === 2 ? '20'+yearVal : yearVal;
+  return String(parsed.y) === y4;
+}
+
+function populateYEMonths() {
+  const yearVal = document.getElementById('ye_year').value;
+  const filtered = yearVal ? MONTHS.filter(m=>monthMatchesYear(m,yearVal)) : MONTHS;
+  const sel = document.getElementById('ye_month');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Select month…</option>';
+  filtered.forEach(m=>sel.appendChild(new Option(fmtMonth(m),m)));
+  sel.value = cur && filtered.includes(cur) ? cur : filtered[filtered.length-1]||'';
+}
+function populateYTDMonths() {
+  const yearVal = document.getElementById('ytd_year').value;
+  const filtered = yearVal ? MONTHS.filter(m=>monthMatchesYear(m,yearVal)) : MONTHS;
+  const sel = document.getElementById('ytd_month');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Select month…</option>';
+  filtered.forEach(m=>sel.appendChild(new Option(fmtMonth(m),m)));
+  sel.value = cur && filtered.includes(cur) ? cur : filtered[filtered.length-1]||'';
+}
+
+// ══════════════════════════════════════════════
+// P&L CALCULATION ENGINE
+// ══════════════════════════════════════════════
+function matchRow(row) {
+  const sub = row.subMetrics.toLowerCase();
+  const met = row.metrics.toLowerCase();
+  const gln = row.glName.toLowerCase();
+
+  // Revenue check first
+  if (met.includes('revenue') || met === 'rev') {
+    if (sub.includes('ticket')) return 'i_ticket';
+    if (sub.includes('sponsor')) return 'i_sponsor';
+    if (sub.includes('organiz') || sub.includes('organis') || sub.includes('event org')) return 'i_org';
+    if (sub.includes('booth') || sub.includes('photo')) return 'i_booth';
+    if (sub.includes('other')) return 'i_otherrev';
+    // fallback to gl name
+    if (gln.includes('ticket')) return 'i_ticket';
+    if (gln.includes('sponsor')) return 'i_sponsor';
+    return 'i_otherrev';
+  }
+
+  // Match by sub-metrics keyword to PL item keys
+  for (const d of PL_DEF) {
+    if (d.t==='item' && d.match) {
+      for (const kw of d.match) {
+        if (sub.includes(kw) || gln.includes(kw)) return d.key;
+      }
+    }
+  }
+  // Sub-metrics exact-word fallbacks (handles sub = "Selling" / "Admin" / "Marketing/PR" etc.)
+  if (sub.includes('marketing') || sub.includes('mktg') || sub === 'pr') return 'i_mktg';
+  if (sub === 'selling' || sub.startsWith('selling')) return 'i_sell';
+  if (sub === 'admin' || sub.startsWith('admin')) return 'i_admexp';
+  if (sub === 'salary' || sub.includes('salary')) return 'i_salary';
+  if (sub === 'commission' || sub.includes('commission')) return 'i_comm';
+  if (sub.includes('rental') || sub.includes('utilities')) return 'i_rental';
+  if (sub === 'depr' || sub.includes('depreciation')) return 'i_depr';
+  if (sub === 'tax' || sub.includes('income tax')) return 'i_tax';
+  // fallback GL name checks
+  if (gln.includes('operation')) return 'i_oper';
+  if (gln.includes('travel')) return 'i_travel';
+  if (gln.includes('marketing') || gln.includes('mktg') || /\bpr\b/.test(gln)) return 'i_mktg';
+  if (gln.includes('race pack')) return 'i_racepack';
+  if (gln.includes('overhead')) return sub.includes('temp') ? 'i_oh_temp' : 'i_oh_fix';
+  if (gln.includes('commission')) return 'i_comm';
+  if (gln.includes('salary') || gln.includes('staff')) return 'i_salary';
+  if (gln.includes('rental') || gln.includes('utilities') || gln.includes('utility')) return 'i_rental';
+  if (gln.includes('administrative') || gln.includes('admin')) return 'i_admexp';
+  if (gln.includes('depreciation') || gln.includes('depr')) return 'i_depr';
+  if (gln.includes('tax')) return 'i_tax';
+  return null;
+}
+
+function aggregateByMonth(rows, monthFilter, typeFilter) {
+  const totals = {};
+  PL_DEF.filter(d=>d.t==='item').forEach(d=>totals[d.key]=0);
+
+  rows.forEach(r => {
+    if (monthFilter && r.monthYear !== monthFilter) return;
+    if (typeFilter && r.type !== typeFilter) return;
+    const k = matchRow(r);
+    if (k && totals.hasOwnProperty(k)) totals[k] += r.amount;
+  });
+
+  computeDerived(totals);
+  return totals;
+}
+
+function aggregateMultiMonths(rows, monthsArr, typeMap) {
+  // typeMap: {monthYear: 'Actual'|'Forecast'|null}
+  const totals = {};
+  PL_DEF.filter(d=>d.t==='item').forEach(d=>totals[d.key]=0);
+
+  rows.forEach(r => {
+    if (!monthsArr.includes(r.monthYear)) return;
+    const expectedType = typeMap ? typeMap[r.monthYear] : null;
+    if (expectedType && r.type !== expectedType) return;
+    const k = matchRow(r);
+    if (k && totals.hasOwnProperty(k)) totals[k] += r.amount;
+  });
+
+  computeDerived(totals);
+  return totals;
+}
+
+function computeDerived(t) {
+  // 1. Section totals (header rows that show their own sum)
+  PL_DEF.filter(d=>d.t==='section').forEach(d=>{
+    t[d.key] = d.src.reduce((s,k)=>s+(t[k]||0), 0);
+  });
+  // 2. Subtotals that aggregate sections (Total Cost, Total Expense)
+  PL_DEF.filter(d=>d.t==='subtotal').forEach(d=>{
+    t[d.key] = d.src.reduce((s,k)=>s+(t[k]||0), 0);
+  });
+  // 3. Calculated lines
+  t['gross_profit'] = (t['total_rev']||0) - (t['total_cost']||0);
+  t['total_exp']    = (t['total_sell']||0) + (t['total_admin']||0);
+  t['ebitda']       = (t['gross_profit']||0) - (t['total_exp']||0);
+  t['ebit']         = (t['ebitda']||0) - (t['i_depr']||0);
+  t['net_profit']   = (t['ebit']||0) - (t['i_tax']||0);
+  t['pct_gp']       = t['total_rev'] ? t['gross_profit'] / t['total_rev'] : 0;
+  t['pct_net']      = t['total_rev'] ? t['net_profit']   / t['total_rev'] : 0;
+  return t;
+}
+
+// ══════════════════════════════════════════════
+// FORMATTING HELPERS
+// ══════════════════════════════════════════════
+function fmtN(v, isPct=false) {
+  if (v===undefined||v===null||isNaN(v)) return '–';
+  if (isPct) return (v*100).toFixed(1)+'%';
+  if (Math.abs(v)<0.005) return '–';
+  const abs = Math.abs(v);
+  let s;
+  if (abs>=1e6) s = (v/1e6).toFixed(2)+'M';
+  else if (abs>=1e3) s = (v/1e3).toFixed(1)+'K';
+  else s = v.toFixed(0);
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+}
+function fmtNFull(v,isPct=false){
+  if(v===undefined||v===null||isNaN(v)) return '–';
+  if(isPct) return (v*100).toFixed(1)+'%';
+  return v.toLocaleString('en-US',{maximumFractionDigits:0});
+}
+function numClass(v, isRevenue) {
+  if(Math.abs(v||0)<0.005) return 'nGrey';
+  if(isRevenue) return v>0?'nPos':'nNeg';
+  return ''; // cost lines shown plain
+}
+function numCell(v, isPct=false, cls='') {
+  const s = fmtN(v,isPct);
+  const c = v<-0.005?'nNeg':v>0.005?'':'nGrey';
+  return `<td class="${cls} ${c}">${s}</td>`;
+}
+function numCellFull(v, isPct=false) {
+  const s = fmtNFull(v,isPct);
+  const c = v<-0.005?'nNeg':'';
+  return `<td class="${c}">${s}</td>`;
+}
+
+// ══════════════════════════════════════════════
+// KPI CARD HELPERS
+// ══════════════════════════════════════════════
+function kpiCard(label,val,sub,cls,pct) {
+  const barHtml = pct!==undefined ? `<div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.min(100,Math.abs(pct)*100)}%"></div></div>` : '';
+  return `<div class="kpi ${cls}">
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-val">${val}</div>
+    ${sub?`<div class="kpi-sub">${sub}</div>`:''}
+    ${barHtml}
+  </div>`;
+}
+function renderKPIs(el, t) {
+  el.innerHTML = [
+    kpiCard('Total Revenue', fmtN(t.total_rev), '', 'blue'),
+    kpiCard('Total Cost', fmtN(t.total_cost), 'COGS + Overhead', 'amber'),
+    kpiCard('Gross Profit', fmtN(t.gross_profit), (t.pct_gp*100).toFixed(1)+'% of Revenue', t.gross_profit>=0?'green':'red', t.pct_gp),
+    kpiCard('Total Expense', fmtN(t.total_exp), 'Selling + Admin', 'amber'),
+    kpiCard('EBITDA', fmtN(t.ebitda), '', t.ebitda>=0?'green':'red'),
+    kpiCard('Net Profit / Loss', fmtN(t.net_profit), (t.pct_net*100).toFixed(1)+'% of Revenue', t.net_profit>=0?'green':'red', t.pct_net),
+  ].join('');
+}
+
+// ══════════════════════════════════════════════
+// P&L TABLE BUILDER
+// ══════════════════════════════════════════════
+function buildPLTable(cols, getVal, colLabels, colTypes) {
+  // cols: array of column keys
+  // getVal: fn(key, col) => number
+  // colLabels: display labels for columns
+  // colTypes: 'actual'|'forecast'|'mixed'|null per column
+  let html = '<table class="pl"><thead><tr>';
+  html += '<th class="left sticky1">GL Ref</th>';
+  html += '<th class="left sticky2">Description</th>';
+  cols.forEach((c,i)=>{
+    const badge = colTypes && colTypes[i]==='actual' ? '<span class="bActual">ACT</span>' :
+                  colTypes && colTypes[i]==='forecast' ? '<span class="bForecast">FCST</span>' : '';
+    html += `<th>${colLabels[i]}${badge}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  PL_DEF.forEach(d => {
+    if (d.t==='divider') {
+      html += `<tr class="rDivider"><td colspan="${cols.length+2}"></td></tr>`;
+      return;
+    }
+
+    // ── Section header: bold label on left + summed values on right ──
+    if (d.t==='section') {
+      html += `<tr class="rSection">`;
+      html += `<td class="left sticky1" style="font-size:11px;color:#93C5FD">Σ</td>`;
+      html += `<td class="left sticky2">${d.label}</td>`;
+      cols.forEach(c => {
+        const v = getVal(d.key, c);
+        const cls = v < -0.005 ? 'nNeg' : Math.abs(v||0) < 0.005 ? '' : '';
+        html += `<td class="${cls}">${fmtN(v)}</td>`;
+      });
+      html += `</tr>`;
+      return;
+    }
+
+    const rowCls = d.t==='subtotal' ? (d.cls||'rSubtotal') :
+                   d.t==='gp'       ? 'rGP' :
+                   d.t==='ebitda'   ? 'rEbitda' :
+                   d.t==='ebit'     ? 'rEbit' :
+                   d.t==='net'      ? 'rNet' :
+                   d.t==='pct'      ? (d.cls||'rPct') :
+                   d.t==='item'     ? (d.cls||'rItem') : 'rItem';
+
+    const isPct = d.t==='pct';
+    html += `<tr class="${rowCls}">`;
+    // GL ref: only on data items
+    html += `<td class="left sticky1">${d.t==='item' ? d.key.replace('i_','').toUpperCase() : ''}</td>`;
+    // Description: indent sub-items
+    html += `<td class="left sticky2">${d.t==='item' ? '&nbsp;&nbsp;&nbsp;' : ''}${d.label}</td>`;
+    cols.forEach(c => {
+      const v = getVal(d.key, c);
+      const s = fmtN(v, isPct);
+      let cls = '';
+      if (isPct) cls = 'pct-cell';
+      else if (v < -0.005) cls = 'nNeg';
+      else if (!v || Math.abs(v) < 0.005) cls = 'nGrey';
+      html += `<td class="${cls}">${s}</td>`;
+    });
+    html += `</tr>`;
+  });
+  html += '</tbody></table>';
+  return html;
+}
+
+// ══════════════════════════════════════════════
+// SUMMARY BOX BUILDERS
+// ══════════════════════════════════════════════
+function sbItem(label, val, sub, valCls) {
+  return `<div class="sb-item">
+    <div class="sb-label">${label}</div>
+    <div class="sb-val ${valCls||''}">${val}</div>
+    ${sub?`<div class="sb-sub">${sub}</div>`:''}
+  </div>`;
+}
+
+function buildYearEndSummary(t, filtMonths, typeMap, byMonth) {
+  const actMths   = filtMonths.filter(m=>typeMap[m]==='Actual');
+  const fcstMths  = filtMonths.filter(m=>typeMap[m]==='Forecast');
+  const gpCls     = t.gross_profit>=0?'pos':'neg';
+  const netCls    = t.net_profit>=0?'pos':'neg';
+  const ebiCls    = t.ebitda>=0?'pos':'neg';
+  // Top revenue driver
+  const revItems  = PL_DEF.filter(d=>d.t==='item'&&['i_ticket','i_sponsor','i_org','i_booth','i_otherrev'].includes(d.key));
+  const topRev    = revItems.reduce((best,d)=>((t[d.key]||0)>(t[best.key]||0)?d:best), revItems[0]);
+  const topRevPct = t.total_rev ? ((t[topRev?.key]||0)/t.total_rev*100).toFixed(0) : '–';
+  // Cost ratio
+  const costRatio = t.total_rev ? (t.total_cost/t.total_rev*100).toFixed(1) : '–';
+  // Insights
+  const insights  = [];
+  if(t.net_profit>=0)  insights.push({txt:'✅ Profitable year',cls:'pos'});
+  else                  insights.push({txt:'⚠️ Net Loss – review cost structure',cls:'neg'});
+  if(t.pct_gp>0.3)     insights.push({txt:`GP margin ${(t.pct_gp*100).toFixed(1)}% — healthy`,cls:'pos'});
+  else if(t.pct_gp>0)  insights.push({txt:`GP margin ${(t.pct_gp*100).toFixed(1)}% — tight`,cls:'warn'});
+  if(topRev)            insights.push({txt:`Top revenue: ${topRev.label} (${topRevPct}%)`,cls:'neutral'});
+  if(fcstMths.length)   insights.push({txt:`${fcstMths.length} month(s) still forecast`,cls:'warn'});
+
+  document.getElementById('ye_summary').innerHTML = `
+  <div class="summary-box" style="border-left-color:#334E6F">
+    <div class="sb-title">📋 Performance Insights — ${filtMonths.length} months covered · ${actMths.length} Actual · ${fcstMths.length} Forecast remaining</div>
+    <div class="sb-insights">${insights.map(i=>`<span class="sb-pill ${i.cls}">${i.txt}</span>`).join('')}</div>
+  </div>`;
+}
+
+function buildYTDSummary(t, filtMonths, byMonth) {
+  const gpCls   = t.gross_profit>=0?'pos':'neg';
+  const netCls  = t.net_profit>=0?'pos':'neg';
+  const ebiCls  = t.ebitda>=0?'pos':'neg';
+  const bestMth = filtMonths.reduce((best,m)=>((byMonth[m].net_profit||0)>(byMonth[best]?.net_profit||0)?m:best), filtMonths[0]);
+  const worstMth= filtMonths.reduce((worst,m)=>((byMonth[m].net_profit||0)<(byMonth[worst]?.net_profit||0)?m:worst), filtMonths[0]);
+  const avgRev  = filtMonths.length ? t.total_rev/filtMonths.length : 0;
+  const insights = [];
+  if(t.net_profit>=0)  insights.push({txt:'✅ YTD Net Profit positive',cls:'pos'});
+  else                  insights.push({txt:'⚠️ YTD Net Loss',cls:'neg'});
+  if(bestMth)  insights.push({txt:`Best month: ${fmtMonth(bestMth)} (NP ${fmtN(byMonth[bestMth].net_profit)})`,cls:'pos'});
+  if(worstMth&&worstMth!==bestMth) insights.push({txt:`Worst month: ${fmtMonth(worstMth)} (NP ${fmtN(byMonth[worstMth].net_profit)})`,cls:'neg'});
+  insights.push({txt:`Avg monthly revenue: ${fmtN(avgRev)}`,cls:'neutral'});
+
+  document.getElementById('ytd_summary').innerHTML = `
+  <div class="summary-box" style="border-left-color:#334E6F">
+    <div class="sb-title">📋 YTD Insights — ${filtMonths.length} month(s) · ${fmtMonth(filtMonths[0])} → ${fmtMonth(filtMonths[filtMonths.length-1])}</div>
+    <div class="sb-insights">${insights.map(i=>`<span class="sb-pill ${i.cls}">${i.txt}</span>`).join('')}</div>
+  </div>`;
+}
+
+function buildMonthlySummary(selMonth, tFcst, tAct, tVar, tVarPct) {
+  const revVar = tVar['total_rev']||0;
+  const gpVar  = tVar['gross_profit']||0;
+  const netVar = tVar['net_profit']||0;
+  const revVarPct = tVarPct['total_rev'];
+  const netVarPct = tVarPct['net_profit'];
+  const varSign   = v => v>=0?'▲':'▼';
+  const varCls    = v => v>=0?'pos':'neg';
+  // Find biggest positive & negative variances among items
+  const itemDefs = PL_DEF.filter(d=>d.t==='item');
+  const sorted   = itemDefs.slice().sort((a,b)=>Math.abs(tVar[b.key]||0)-Math.abs(tVar[a.key]||0));
+  const bigPos   = sorted.find(d=>(tVar[d.key]||0)>0.005);
+  const bigNeg   = sorted.find(d=>(tVar[d.key]||0)<-0.005);
+  const insights = [];
+  if(revVar>=0) insights.push({txt:`Revenue ${varSign(revVar)} ${fmtN(Math.abs(revVar))} vs forecast`,cls:'pos'});
+  else          insights.push({txt:`Revenue ${varSign(revVar)} ${fmtN(Math.abs(revVar))} vs forecast`,cls:'neg'});
+  if(netVar>=0) insights.push({txt:`Net Profit ${varSign(netVar)} ${fmtN(Math.abs(netVar))} vs forecast`,cls:'pos'});
+  else          insights.push({txt:`Net Loss larger by ${fmtN(Math.abs(netVar))}`,cls:'neg'});
+  if(bigPos)    insights.push({txt:`↑ Best: ${bigPos.label} +${fmtN(tVar[bigPos.key])}`,cls:'pos'});
+  if(bigNeg)    insights.push({txt:`↓ Risk: ${bigNeg.label} ${fmtN(tVar[bigNeg.key])}`,cls:'neg'});
+
+  document.getElementById('mo_summary').innerHTML = `
+  <div class="summary-box" style="border-left-color:#334E6F">
+    <div class="sb-title">📋 ${fmtMonth(selMonth)} — Forecast vs Actual Insights</div>
+    <div class="sb-insights">${insights.map(i=>`<span class="sb-pill ${i.cls}">${i.txt}</span>`).join('')}</div>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════
+// TAB 1 – YEAR END
+// ══════════════════════════════════════════════
+function renderYearEnd() {
+  if(!RAW.length) return;
+  const yearVal  = document.getElementById('ye_year').value;
+  const cutoffMY = document.getElementById('ye_month').value;
+
+  const filtMonths = yearVal ? MONTHS.filter(m=>monthMatchesYear(m,yearVal)) : MONTHS;
+  if(!filtMonths.length) return;
+
+  const cutoffKey = cutoffMY ? monthSortKey(cutoffMY) : 0;
+
+  // typeMap
+  const typeMap = {};
+  filtMonths.forEach(m => {
+    const k = monthSortKey(m);
+    typeMap[m] = (!cutoffMY || k <= cutoffKey) ? 'Actual' : 'Forecast';
+  });
+
+  // Totals per month
+  const byMonth = {};
+  filtMonths.forEach(m => {
+    const rows = RAW.filter(r=>r.monthYear===m);
+    const typeFilter = typeMap[m];
+    const t = {};
+    PL_DEF.filter(d=>d.t==='item').forEach(d=>t[d.key]=0);
+    rows.filter(r=>r.type===typeFilter).forEach(r=>{
+      const k=matchRow(r); if(k&&t.hasOwnProperty(k)) t[k]+=r.amount;
+    });
+    computeDerived(t);
+    byMonth[m] = t;
+  });
+
+  // Total column
+  const totalT = {};
+  PL_DEF.filter(d=>d.t==='item').forEach(d=>totalT[d.key]=0);
+  filtMonths.forEach(m=>{
+    PL_DEF.filter(d=>d.t==='item').forEach(d=>{ totalT[d.key]+=(byMonth[m][d.key]||0); });
+  });
+  computeDerived(totalT);
+
+  // KPIs
+  renderKPIs(document.getElementById('ye_kpi'), totalT);
+
+  // Key Summary Box
+  buildYearEndSummary(totalT, filtMonths, typeMap, byMonth);
+
+  // Table
+  const colLabels = [...filtMonths.map(fmtMonth), 'TOTAL'];
+  const colTypes  = [...filtMonths.map(m=>typeMap[m].toLowerCase()), null];
+  const allCols   = [...filtMonths, '__total__'];
+
+  const html = buildPLTable(allCols,
+    (key, col) => col==='__total__' ? (totalT[key]||0) : (byMonth[col]?.[key]||0),
+    colLabels, colTypes);
+
+  document.getElementById('ye_table').innerHTML = html;
+}
+
+// ══════════════════════════════════════════════
+// TAB 2 – YTD
+// ══════════════════════════════════════════════
+function renderYTD() {
+  if(!RAW.length) return;
+  const yearVal  = document.getElementById('ytd_year').value;
+  const cutoffMY = document.getElementById('ytd_month').value;
+  if(!cutoffMY) return;
+
+  const cutoffKey = monthSortKey(cutoffMY);
+  const filtMonths = (yearVal ? MONTHS.filter(m=>monthMatchesYear(m,yearVal)) : MONTHS)
+    .filter(m => monthSortKey(m) <= cutoffKey);
+
+  if(!filtMonths.length) return;
+
+  const byMonth = {};
+  filtMonths.forEach(m => {
+    const t = {}; PL_DEF.filter(d=>d.t==='item').forEach(d=>t[d.key]=0);
+    RAW.filter(r=>r.monthYear===m && r.type==='Actual').forEach(r=>{
+      const k=matchRow(r); if(k&&t.hasOwnProperty(k)) t[k]+=r.amount;
+    });
+    computeDerived(t);
+    byMonth[m] = t;
+  });
+
+  const ytdT = {};
+  PL_DEF.filter(d=>d.t==='item').forEach(d=>ytdT[d.key]=0);
+  filtMonths.forEach(m=>PL_DEF.filter(d=>d.t==='item').forEach(d=>ytdT[d.key]+=(byMonth[m][d.key]||0)));
+  computeDerived(ytdT);
+
+  renderKPIs(document.getElementById('ytd_kpi'), ytdT);
+
+  // Key Summary Box
+  buildYTDSummary(ytdT, filtMonths, byMonth);
+
+  const colLabels = [...filtMonths.map(fmtMonth), 'YTD'];
+  const colTypes  = [...filtMonths.map(()=>'actual'), null];
+  const allCols   = [...filtMonths, '__total__'];
+  document.getElementById('ytd_table').innerHTML = buildPLTable(allCols,
+    (key,col)=>col==='__total__'?(ytdT[key]||0):(byMonth[col]?.[key]||0),
+    colLabels, colTypes);
+}
+
+// ══════════════════════════════════════════════
+// TAB 3 – MONTHLY
+// ══════════════════════════════════════════════
+function renderMonthly() {
+  if(!RAW.length) return;
+  const selMonth = document.getElementById('mo_month').value;
+  if(!selMonth) return;
+
+  const tFcst = aggregateByMonth(RAW, selMonth, 'Forecast');
+  const tAct  = aggregateByMonth(RAW, selMonth, 'Actual');
+
+  // Variance = Actual - Forecast
+  const tVar = {}; const tVarPct = {};
+  PL_DEF.forEach(d=>{
+    if(!d.key) return;
+    tVar[d.key] = (tAct[d.key]||0) - (tFcst[d.key]||0);
+    tVarPct[d.key] = (tFcst[d.key]&&Math.abs(tFcst[d.key])>0.01) ? tVar[d.key]/Math.abs(tFcst[d.key]) : null;
+  });
+
+  // KPIs
+  const kpiEl = document.getElementById('mo_kpi');
+  const revVar = tVar['total_rev']||0;
+  const gpVar  = tVar['gross_profit']||0;
+  kpiEl.innerHTML = [
+    kpiCard('Forecast Revenue', fmtN(tFcst.total_rev), '', 'blue'),
+    kpiCard('Actual Revenue', fmtN(tAct.total_rev), revVar>=0?`▲ ${fmtN(revVar)} vs fcst`:`▼ ${fmtN(Math.abs(revVar))} vs fcst`, revVar>=0?'green':'red'),
+    kpiCard('Forecast GP', fmtN(tFcst.gross_profit), (tFcst.pct_gp*100).toFixed(1)+'%','blue'),
+    kpiCard('Actual GP', fmtN(tAct.gross_profit), (tAct.pct_gp*100).toFixed(1)+'%', tAct.gross_profit>=0?'green':'red'),
+    kpiCard('Net Profit (Fcst)', fmtN(tFcst.net_profit), '', 'blue'),
+    kpiCard('Net Profit (Actual)', fmtN(tAct.net_profit), '', tAct.net_profit>=0?'green':'red'),
+  ].join('');
+
+  // Key Summary Box
+  buildMonthlySummary(selMonth, tFcst, tAct, tVar, tVarPct);
+
+  // Table with 4 columns: Forecast | Actual | Variance | % Variance
+  let html = '<table class="pl"><thead><tr>';
+  html += '<th class="left sticky1">GL Ref</th><th class="left sticky2">Description</th>';
+  html += '<th>Forecast <span class="bForecast">FCST</span></th>';
+  html += '<th>Actual <span class="bActual">ACT</span></th>';
+  html += '<th>Variance</th><th>% Variance</th></tr></thead><tbody>';
+
+  PL_DEF.forEach(d=>{
+    if(d.t==='divider'){html+=`<tr class="rDivider"><td colspan="6"></td></tr>`;return;}
+    if(d.t==='section'){
+      const fv=tFcst[d.key]||0, av=tAct[d.key]||0, vr=tVar[d.key]||0, vp=tVarPct[d.key];
+      const varCls=vr>0.005?'nPos':vr<-0.005?'nNeg':'nGrey';
+      html+=`<tr class="rSection">`;
+      html+=`<td class="left sticky1">Σ</td>`;
+      html+=`<td class="left sticky2">${d.label}</td>`;
+      html+=`<td>${fmtN(fv)}</td>`;
+      html+=`<td>${fmtN(av)}</td>`;
+      html+=`<td class="${varCls}">${fmtN(vr)}</td>`;
+      html+=`<td class="${varCls} pct-cell">${vp!==null?(vp*100).toFixed(1)+'%':'–'}</td>`;
+      html+=`</tr>`;
+      return;
+    }
+    const rowCls = d.t==='subtotal'?(d.cls||'rSubtotal'):d.t==='gp'?'rGP':d.t==='ebitda'?'rEbitda':d.t==='ebit'?'rEbit':d.t==='net'?'rNet':d.t==='pct'?(d.cls||'rPct'):(d.cls||'rItem');
+    const isPct = d.t==='pct';
+    const fv = tFcst[d.key]||0, av = tAct[d.key]||0;
+    const vr = tVar[d.key]||0, vp = tVarPct[d.key];
+    const fmtFn = isPct?v=>fmtN(v,true):v=>fmtN(v);
+    const varCls = vr>0.005?'nPos':vr<-0.005?'nNeg':'nGrey';
+    html += `<tr class="${rowCls}">`;
+    html += `<td class="left sticky1">${d.t==='item'?d.key.replace('i_','').toUpperCase():''}</td>`;
+    html += `<td class="left sticky2">${d.t==='item'?'&nbsp;&nbsp;&nbsp;':''}${d.label}</td>`;
+    html += `<td>${fmtFn(fv)}</td>`;
+    html += `<td>${fmtFn(av)}</td>`;
+    html += `<td class="${varCls}">${isPct?fmtN(vr,true):fmtN(vr)}</td>`;
+    html += `<td class="${varCls} pct-cell">${vp!==null&&!isPct?(vp*100).toFixed(1)+'%':'–'}</td>`;
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('mo_table').innerHTML = html;
+}
+
+// ══════════════════════════════════════════════
+// TAB 4 – EVENT VIEW
+// ══════════════════════════════════════════════
+function renderEvent() {
+  if(!RAW.length) return;
+  const selEvent = document.getElementById('ev_event').value;
+  const selYear  = document.getElementById('ev_year').value;
+
+  // Exclude BAU (Business As Usual) rows
+  let rows = RAW.filter(r=> !/^bau$/i.test((r.eventName||'').trim()));
+  if(selEvent !== 'ALL') rows = rows.filter(r=>r.eventName===selEvent);
+  if(selYear) rows = rows.filter(r=>monthMatchesYear(r.monthYear, selYear));
+
+  // Group by month+event
+  const groups = {};
+  rows.forEach(r=>{
+    const k = r.monthYear+'__'+r.eventName;
+    if(!groups[k]) groups[k]={monthYear:r.monthYear, eventName:r.eventName, fcstRev:0,fcstCost:0,actRev:0,actCost:0};
+    if(r.type==='Forecast') {
+      if(r.metrics.toLowerCase().includes('revenue')) groups[k].fcstRev += r.amount;
+      else groups[k].fcstCost += r.amount;
+    } else if(r.type==='Actual') {
+      if(r.metrics.toLowerCase().includes('revenue')) groups[k].actRev += r.amount;
+      else groups[k].actCost += r.amount;
+    }
+  });
+
+  const items = Object.values(groups).sort((a,b)=>monthSortKey(a.monthYear)-monthSortKey(b.monthYear)||a.eventName.localeCompare(b.eventName));
+
+  // Aggregates
+  const totFcstRev  = items.reduce((s,i)=>s+i.fcstRev,0);
+  const totActRev   = items.reduce((s,i)=>s+i.actRev,0);
+  const totFcstCost = items.reduce((s,i)=>s+i.fcstCost,0);
+  const totActCost  = items.reduce((s,i)=>s+i.actCost,0);
+  const totFcstGP   = items.reduce((s,i)=>s+(i.fcstRev-i.fcstCost),0);
+  const totActGP    = items.reduce((s,i)=>s+(i.actRev-i.actCost),0);
+  const totGPVar    = totActGP - totFcstGP;
+  const totRevVar   = totActRev - totFcstRev;
+  const totAchieve  = totFcstGP ? (totActGP/totFcstGP*100) : null;
+
+  document.getElementById('ev_kpi').innerHTML = [
+    kpiCard('Forecast Revenue', fmtN(totFcstRev), '', 'blue'),
+    kpiCard('Actual Revenue',   fmtN(totActRev),  totRevVar>=0?`▲ ${fmtN(totRevVar)} vs fcst`:`▼ ${fmtN(Math.abs(totRevVar))} vs fcst`, totRevVar>=0?'green':'red'),
+    kpiCard('Forecast GP',      fmtN(totFcstGP),  totFcstRev?(totFcstGP/totFcstRev*100).toFixed(1)+'% margin':'', 'blue'),
+    kpiCard('Actual GP',        fmtN(totActGP),   totActRev?(totActGP/totActRev*100).toFixed(1)+'% margin':'', totActGP>=0?'green':'red'),
+    kpiCard('GP Variance',      fmtN(totGPVar),   totAchieve!==null?`${totAchieve.toFixed(0)}% of target achieved`:'', totGPVar>=0?'green':'red'),
+    kpiCard('Events',           items.length, 'BAU excluded', 'beige'),
+  ].join('');
+
+  // ── Table with colour-coded column groups ──
+  // FORECAST (blue) | ACTUAL (green) | VARIANCE (grey) | PERFORMANCE
+  let html = '<table class="pl"><thead>';
+  // Row 1: group labels spanning sub-columns
+  html += '<tr>';
+  html += '<th class="left sticky1" rowspan="2">Month</th>';
+  html += '<th class="left sticky2" rowspan="2">Event Name</th>';
+  html += '<th class="hFcst" colspan="3">📘 Forecast</th>';
+  html += '<th class="hAct"  colspan="3">📗 Actual</th>';
+  html += '<th class="hVar"  colspan="3">📊 Variance</th>';
+  html += '<th rowspan="2" style="background:#1C3557;color:#93C5FD;vertical-align:middle">Performance</th>';
+  html += '</tr>';
+  // Row 2: sub-column labels
+  html += '<tr>';
+  html += '<th class="hFcst">Revenue</th><th class="hFcst">Cost</th><th class="hFcst">GP</th>';
+  html += '<th class="hAct">Revenue</th><th class="hAct">Cost</th><th class="hAct">GP</th>';
+  html += '<th class="hVar">Rev Δ</th><th class="hVar">GP Δ</th><th class="hVar">GP Achieve%</th>';
+  html += '</tr>';
+  html += '</thead><tbody>';
+
+  items.forEach((item)=>{
+    const fGP   = item.fcstRev - item.fcstCost;
+    const aGP   = item.actRev  - item.actCost;
+    const varR  = item.actRev  - item.fcstRev;
+    const varGP = aGP - fGP;
+    const achieve = fGP ? (aGP/fGP*100) : null;
+    const varRCls = varR>=0.005?'nPos':varR<-0.005?'nNeg':'nGrey';
+    const varGCls = varGP>=0.005?'nPos':varGP<-0.005?'nNeg':'nGrey';
+
+    // Performance flag: GP achievement %
+    let flag='';
+    const noData = item.fcstRev===0 && item.actRev===0;
+    if(noData)                          flag='<span class="flag-track">– No Data</span>';
+    else if(item.actRev===0&&item.fcstRev>0) flag='<span class="flag-pending">📅 Upcoming</span>';
+    else if(achieve!==null&&achieve>=100) flag='<span class="flag-better">▲ '+(achieve.toFixed(0))+'%</span>';
+    else if(achieve!==null&&achieve>=80)  flag='<span class="flag-track">→ '+(achieve.toFixed(0))+'%</span>';
+    else                                  flag='<span class="flag-worse">▼ '+(achieve!==null?achieve.toFixed(0)+'%':'–')+'</span>';
+
+    html += `<tr class="rItem">
+      <td class="left sticky1">${fmtMonth(item.monthYear)}</td>
+      <td class="left sticky2">${item.eventName||'–'}</td>
+      <td class="cFcst">${fmtN(item.fcstRev)}</td>
+      <td class="cFcst">${fmtN(item.fcstCost)}</td>
+      <td class="cFcst ${fGP>=0?'nPos':'nNeg'}">${fmtN(fGP)}</td>
+      <td class="cAct">${fmtN(item.actRev)}</td>
+      <td class="cAct">${fmtN(item.actCost)}</td>
+      <td class="cAct ${aGP>=0?'nPos':'nNeg'}">${fmtN(aGP)}</td>
+      <td class="${varRCls}">${fmtN(varR)}</td>
+      <td class="${varGCls}">${fmtN(varGP)}</td>
+      <td class="pct-cell">${achieve!==null?achieve.toFixed(0)+'%':'–'}</td>
+      <td style="text-align:center">${flag}</td>
+    </tr>`;
+  });
+
+  if(!items.length) html += `<tr><td colspan="12">No event data for selected filters (BAU excluded).</td></tr>`;
+
+  // Totals row
+  const totAch = totFcstGP ? (totActGP/totFcstGP*100) : null;
+  const totFlag = totActGP>totFcstGP+0.005?`<span class="flag-better">▲ ${totAch!==null?totAch.toFixed(0)+'%':''}</span>`:totActGP<totFcstGP-0.005?`<span class="flag-worse">▼ ${totAch!==null?totAch.toFixed(0)+'%':''}</span>`:'<span class="flag-track">→ On Track</span>';
+  html += `<tr class="rNet">
+    <td class="left sticky1">TOTAL</td>
+    <td class="left sticky2">All Events</td>
+    <td>${fmtN(totFcstRev)}</td><td>${fmtN(totFcstCost)}</td><td>${fmtN(totFcstGP)}</td>
+    <td>${fmtN(totActRev)}</td><td>${fmtN(totActCost)}</td><td>${fmtN(totActGP)}</td>
+    <td class="${totRevVar>=0?'nPos':'nNeg'}">${fmtN(totRevVar)}</td>
+    <td class="${totGPVar>=0?'nPos':'nNeg'}">${fmtN(totGPVar)}</td>
+    <td class="pct-cell">${totAch!==null?totAch.toFixed(0)+'%':'–'}</td>
+    <td style="text-align:center">${totFlag}</td>
+  </tr>`;
+  html += '</tbody></table>';
+  document.getElementById('ev_table').innerHTML = html;
+}
+
+// ══════════════════════════════════════════════
+// ANOMALY DETECTION
+// ══════════════════════════════════════════════
+function detectAnomaly(vals) {
+  // vals: ordered array of numbers (one per month, 0 if no data)
+  const nonZero = vals.filter(v=>Math.abs(v)>0.005);
+  if(!nonZero.length) return {label:'– No Data', cls:'flag-track'};
+  if(nonZero.length===1) return {label:'📌 Single Month', cls:'flag-single'};
+
+  const absVals = nonZero.map(v=>Math.abs(v));
+  const n = absVals.length;
+
+  // Use MEDIAN (not mean) so a spike doesn't inflate the baseline
+  const sorted = [...absVals].sort((a,b)=>a-b);
+  const median = n%2===1 ? sorted[Math.floor(n/2)] : (sorted[n/2-1]+sorted[n/2])/2;
+  const mean   = absVals.reduce((s,v)=>s+v,0)/n;
+
+  // Std dev & CV (coefficient of variation)
+  const variance = absVals.reduce((s,v)=>s+(v-mean)*(v-mean),0)/n;
+  const std = Math.sqrt(variance);
+  const cv  = mean>0.005 ? std/mean : 0;
+
+  // ── Spike: any value > 3× median (median is robust to the spike itself)
+  const spike = median>0 && absVals.some(v=>v>3*median && v>median+500);
+
+  // ── MoM % change: walk the ORIGINAL ordered vals array month-by-month
+  //    (so zeros don't hide jumps between adjacent non-zero months)
+  let maxMoM = 0;
+  for(let i=1;i<vals.length;i++){
+    const prev = Math.abs(vals[i-1]);
+    const curr = Math.abs(vals[i]);
+    // Only measure when both months have meaningful values
+    if(prev>500 && curr>500){
+      const chg = Math.abs((curr-prev)/prev);
+      if(chg>maxMoM) maxMoM=chg;
+    }
+  }
+
+  // ── Max/min ratio: catches a sustained 5×+ swing even without a single spike
+  const maxVal = Math.max(...absVals);
+  const minVal = Math.min(...absVals);
+  const rangeRatio = minVal>500 ? maxVal/minVal : 0;
+
+  // ── Irregular gap: non-zero → zero → non-zero pattern
+  let irregular=false, inActive=false, hadGap=false;
+  for(const v of vals){
+    const active=Math.abs(v)>0.005;
+    if(inActive&&!active) hadGap=true;
+    if(hadGap&&active){irregular=true;break;}
+    if(active) inActive=true;
+  }
+
+  // ── Decision (order matters: most severe first)
+  if(spike)                                      return {label:'⚡ Spike',      cls:'flag-spike'};
+  if(cv>1.2 || maxMoM>1.5 || rangeRatio>4)      return {label:'📈 Volatile',   cls:'flag-volatile'};
+  if(irregular)                                  return {label:'⚠ Irregular',  cls:'flag-irregular'};
+  if(cv<0.15)                                    return {label:'✓ Stable',     cls:'flag-stable'};
+  return {label:'→ Normal', cls:'flag-track'};
+}
+
+// ══════════════════════════════════════════════
+// TAB 5 – GL TREND
+// ══════════════════════════════════════════════
+function renderGLTrend() {
+  if(!RAW.length) return;
+  const glVal   = document.getElementById('gl_filter').value;
+  const metVal  = document.getElementById('gl_metric_filter').value;
+  const subVal  = document.getElementById('gl_sub_filter').value;
+  const flagVal = document.getElementById('gl_flag_filter').value;  // 'ALL' or flag key
+
+  let rows = RAW.filter(r=>r.type==='Actual'); // Actual data only
+
+  // Apply metric filter
+  if(metVal !== 'ALL') rows = rows.filter(r=>(r.metrics||'').trim()===metVal);
+  // Apply sub-metric filter
+  if(subVal !== 'ALL') rows = rows.filter(r=>(r.subMetrics||'').trim()===subVal);
+  // Apply GL code/name filter
+  if(glVal !== 'ALL'){
+    const [code,name] = glVal.split('|');
+    rows = rows.filter(r=>r.glCode===code && r.glName===name);
+  }
+
+  // Group by 4-key composite: glCode|glName|metrics|subMetrics
+  const rowMap = new Map();
+  rows.forEach(r=>{
+    const met = (r.metrics||'').trim();
+    const sub = (r.subMetrics||'').trim();
+    const k = `${r.glCode}|${r.glName}|${met}|${sub}`;
+    if(!rowMap.has(k)) rowMap.set(k,{code:r.glCode, name:r.glName, metric:met, sub:sub, data:{}});
+    const entry = rowMap.get(k);
+    if(r.monthYear){
+      entry.data[r.monthYear] = (entry.data[r.monthYear]||0) + r.amount;
+    }
+  });
+
+  // Sort: by metric → sub → GL code
+  let items = [...rowMap.values()].sort((a,b)=>{
+    const cm = a.metric.localeCompare(b.metric);
+    if(cm!==0) return cm;
+    const cs = a.sub.localeCompare(b.sub);
+    if(cs!==0) return cs;
+    return a.code.localeCompare(b.code);
+  });
+
+  // Map flag filter value → css class key used in detectAnomaly
+  const FLAG_CLS_MAP = {
+    spike:'flag-spike', volatile:'flag-volatile', irregular:'flag-irregular',
+    stable:'flag-stable', single:'flag-single', normal:'flag-track', nodata:'flag-track'
+  };
+  // Pre-compute anomalies for all items so we can filter before render
+  const mthsAll = [...new Set(rows.map(r=>r.monthYear).filter(Boolean))].sort((a,b)=>monthSortKey(a)-monthSortKey(b));
+  items = items.map(item=>{
+    const vals = mthsAll.map(m=>item.data[m]||0);
+    return {...item, _anomaly: detectAnomaly(vals), _vals: vals};
+  });
+  if(flagVal !== 'ALL'){
+    const targetCls = FLAG_CLS_MAP[flagVal];
+    // Special case: "normal" and "nodata" both map to flag-track, distinguish by label
+    if(flagVal==='normal')  items = items.filter(it=>it._anomaly.cls==='flag-track' && it._anomaly.label.startsWith('→'));
+    else if(flagVal==='nodata') items = items.filter(it=>it._anomaly.cls==='flag-track' && it._anomaly.label.startsWith('–'));
+    else items = items.filter(it=>it._anomaly.cls===targetCls);
+  }
+
+  // Months (reuse pre-computed mthsAll)
+  const mths = mthsAll;
+
+  // Sticky column widths
+  const s1w = 90, s2w = 200, s3w = 110, s4w = 120;
+
+  let html = '<table class="pl"><thead><tr>';
+  html += `<th class="left sticky1" style="min-width:${s1w}px">GL Code</th>`;
+  html += `<th class="left sticky2" style="min-width:${s2w}px;left:${s1w}px">GL Name</th>`;
+  html += `<th class="left" style="min-width:${s3w}px">Metric</th>`;
+  html += `<th class="left" style="min-width:${s4w}px">Sub-Metric</th>`;
+  mths.forEach(m=>{ html+=`<th>${fmtMonth(m)}</th>`; });
+  html += '<th style="background:#1E3A5F">Total</th>';
+  html += '<th style="background:#1E3A5F;min-width:120px">Trend Flag</th>';
+  html += '</tr></thead><tbody>';
+
+  if(!items.length){
+    const msg = flagVal!=='ALL'
+      ? `No rows match the <strong>${document.getElementById('gl_flag_filter').options[document.getElementById('gl_flag_filter').selectedIndex].text}</strong> flag.`
+      : 'No data for selected filter.';
+    html += `<tr><td colspan="${mths.length+6}" style="padding:24px;text-align:center;color:#9CA3AF">${msg}</td></tr>`;
+  }
+
+  items.forEach((item, idx)=>{
+    // Use pre-computed vals and anomaly
+    const vals = item._vals;
+    const total = vals.reduce((s,v)=>s+v,0);
+    const anomaly = item._anomaly;
+
+    const rowCls = idx%2===0 ? 'rItem' : '';
+    html += `<tr class="${rowCls}">
+      <td class="left sticky1" style="min-width:${s1w}px;font-size:11px;color:#9CA3AF">${item.code}</td>
+      <td class="left sticky2" style="min-width:${s2w}px;left:${s1w}px;padding-left:14px">${item.name}</td>
+      <td class="left" style="min-width:${s3w}px;font-size:12px;color:#4B5563">${item.metric||'–'}</td>
+      <td class="left" style="min-width:${s4w}px;font-size:12px;color:#4B5563;padding-left:16px">${item.sub||'–'}</td>
+      ${vals.map(v=>`<td class="${v<-0.005?'nNeg':Math.abs(v)<0.005?'nGrey':''}">${fmtN(v)}</td>`).join('')}
+      <td style="font-weight:600;background:#F0F4FF;color:${total<0?'#DC2626':'#1C3557'}">${fmtN(total)}</td>
+      <td style="text-align:center"><span class="${anomaly.cls}">${anomaly.label}</span></td>
+    </tr>`;
+  });
+
+  html += '</tbody></table>';
+  document.getElementById('gl_table').innerHTML = html;
+}
+
+// ══════════════════════════════════════════════
+// TAB SWITCHING
+// ══════════════════════════════════════════════
+function switchTab(idx, btn) {
+  document.querySelectorAll('.tab-section').forEach((el,i)=>el.classList.toggle('active',i===idx));
+  document.querySelectorAll('.tabbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ══════════════════════════════════════════════
+// CHART DESTROY HELPER
+// ══════════════════════════════════════════════
+function destroyChart(id) {
+  if(charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  // Pre-fill the Apps Script URL from storage or hardcode the known one
+  const knownUrl = 'https://script.google.com/macros/s/AKfycbxAxqBlxxKpz02DRwhV8qaA_aHfZGU_2WOxu3cKKBOaaBCkEDJjDKUFL5BxTpfTVip2bw/exec';
+  const saved = localStorage.getItem('raceup_apps_script_url') || knownUrl;
+  APPS_SCRIPT_URL = saved;
+  const el = document.getElementById('appsScriptUrl');
+  if(el) el.value = saved;
+  localStorage.setItem('raceup_apps_script_url', saved);
+  loadData();
+});
+</script>
+</body>
+</html>
